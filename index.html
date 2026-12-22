@@ -17,7 +17,7 @@
       -webkit-tap-highlight-color: transparent;
     }
     .card {
-      max-width: 560px;
+      max-width: 580px;
       margin: 0 auto;
       background: #131b29;
       border: 1px solid #26344d;
@@ -28,11 +28,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
       margin-bottom: 10px;
+      flex-wrap: wrap;
     }
-    h1 { margin: 0; font-size: 1.3rem; }
+    .top-actions { display: flex; gap: 6px; }
+    h1 { margin: 0; font-size: 1.25rem; }
     h2 { margin: 14px 0 6px; font-size: 1.05rem; }
+    h3 { margin: 10px 0 4px; font-size: 0.96rem; color: #79c0ff; }
     p { color: #9fb0c7; line-height: 1.45; margin: 6px 0; font-size: 0.94rem; }
     .small { font-size: 0.84rem; color: #8da2bd; }
     .stats {
@@ -137,38 +140,44 @@
       background: #111827;
       border: 1px solid #26344d;
     }
+    ul.rules { margin: 6px 0 10px 18px; padding: 0; color: #c7d5e8; font-size: 0.9rem; line-height: 1.45; }
   </style>
 </head>
 <body>
   <div class="card">
     <div class="topbar">
       <h1>Protocolo en la Cuarentena</h1>
-      <button id="btnGlobalReset" class="secondary mini" type="button">Reiniciar partida</button>
+      <div class="top-actions">
+        <button id="btnTutorial" class="secondary mini" type="button">Tutorial</button>
+        <button id="btnGlobalReset" class="secondary mini" type="button">Reiniciar</button>
+      </div>
     </div>
     <div id="app"></div>
   </div>
 
   <script>
     (function () {
-      const STORAGE_KEY = "protocolo_cuarentena_v3";
+      const STORAGE_KEY = "protocolo_cuarentena_v4";
 
       const MAINS = [
         {
           name: "Tripulación",
           side: "good",
-          trait: "Ojo clínico: detecta con facilidad incoherencias en el debate.",
-          skill: "Ronda de vigilancia: +1 punto de certeza al marcar sospecha.",
+          winText: "Gana si expulsan a todos los malos o si la nave sobrevive el objetivo de rondas.",
+          trait: "Ojo clínico: detecta incoherencias en el debate.",
+          skill: "Ronda de vigilancia: marca sospecha con mayor peso.",
           actions: [
             { id: "stabilize", label: "Purgar filtros de aire (+12 O₂, -6 E)", needsTarget: false },
             { id: "accuse", label: "Levantar sospecha formal sobre un tripulante", needsTarget: true },
-            { id: "hold", label: "Cubrir compuerta (sin gasto, reduce presión)", needsTarget: false }
+            { id: "hold", label: "Cubrir compuerta (0 gasto, estabiliza turno)", needsTarget: false }
           ]
         },
         {
           name: "Médico",
           side: "good",
+          winText: "Gana con la Tripulación (expulsar malos o sobrevivir rondas objetivo).",
           trait: "Protocolo sanitario: resiste contagios y lee síntomas.",
-          skill: "Estabilización clínica: +14 O₂ y -1 sospecha propia (1 vez por partida).",
+          skill: "Estabilización clínica: +14 O₂ o limpia sospecha propia (1 vez/partida).",
           actions: [
             { id: "med_purge", label: "Aplicar protocolo sanitario (+14 O₂, -5 E)", needsTarget: false },
             { id: "med_clear", label: "Limpiar sospecha propia (1 uso/partida)", needsTarget: false, once: true },
@@ -178,6 +187,7 @@
         {
           name: "Técnico",
           side: "good",
+          winText: "Gana con la Tripulación (expulsar malos o sobrevivir rondas objetivo).",
           trait: "Manos de taller: saca más rendimiento a cada placa.",
           skill: "Soldadura rápida: +16 Casco al reparar.",
           actions: [
@@ -189,6 +199,7 @@
         {
           name: "Seguridad",
           side: "good",
+          winText: "Gana con la Tripulación (expulsar malos o sobrevivir rondas objetivo).",
           trait: "Presencia disuasoria: frena intentos de asalto directo.",
           skill: "Cacheo de sector: +2 sospecha al objetivo marcado.",
           actions: [
@@ -200,7 +211,8 @@
         {
           name: "Ingeniero",
           side: "good",
-          trait: "Arquitectura de núcleo: evita picos en el reactor.",
+          winText: "Gana con la Tripulación (expulsar malos o sobrevivir rondas objetivo).",
+          trait: "Arquitectura de núcleo: evita apagones prolongados.",
           skill: "Derivación limpia: +14 Energía con menor caída de casco.",
           actions: [
             { id: "eng_power", label: "Rebalancear reactor (+14 E, -5 C)", needsTarget: false },
@@ -211,6 +223,7 @@
         {
           name: "Piloto",
           side: "good",
+          winText: "Gana con la Tripulación (expulsar malos o sobrevivir rondas objetivo).",
           trait: "Reflejos orbitales: compensa sacudidas de la nave.",
           skill: "Corrección de rumbo: +10 O₂ y +6 Casco en maniobra.",
           actions: [
@@ -222,8 +235,9 @@
         {
           name: "Saboteador",
           side: "bad",
-          trait: "Infiltrado técnico: sabe disfrazar fallos como desgaste.",
-          skill: "Cortocircuito encubierto: daña Energía y Casco sin subir tu sospecha.",
+          winText: "Propio: igualar/superar a los buenos O que el Casco llegue a 0 con él vivo.",
+          trait: "Infiltrado técnico: disfraza fallos como desgaste.",
+          skill: "Cortocircuito encubierto: daña Energía y Casco.",
           actions: [
             { id: "sab_reactor", label: "Provocar cortocircuito (-14 E, -8 C)", needsTarget: false },
             { id: "sab_frame", label: "Sembrar culpa en un tripulante (+2 sospecha)", needsTarget: true },
@@ -233,6 +247,7 @@
         {
           name: "Parásito",
           side: "bad",
+          winText: "Propio: que el Oxígeno llegue a 0 O contaminar ≥ 2 rondas y seguir vivo al final.",
           trait: "Infección latente: consume el entorno en silencio.",
           skill: "Esporas en ductos: reduce Oxígeno y Casco en la ronda.",
           actions: [
@@ -244,6 +259,7 @@
         {
           name: "Espía",
           side: "bad",
+          winText: "Propio: lograr que expulsen a 2 buenos O llegar al final con sospecha < 3.",
           trait: "Doble identidad: lee lealtades y manipula la mesa.",
           skill: "Intercepción: revela el bando exacto de un jugador.",
           actions: [
@@ -255,8 +271,9 @@
         {
           name: "Carroñero",
           side: "neutral",
+          winText: "Propio: sobrevivir al colapso o quedar entre los últimos 2 vivos.",
           trait: "Oportunista: no le importa el bando, solo su salida.",
-          skill: "Saqueo limpio: roba suministros y puede limpiar su marca.",
+          skill: "Saqueo limpio: roba suministros o borra rastro propio.",
           actions: [
             { id: "scav_loot", label: "Saquear pañol (-10 O₂, -8 E, +1 sospecha rival)", needsTarget: true },
             { id: "med_clear", label: "Borrar rastro propio (1 uso/partida)", needsTarget: false, once: true },
@@ -266,30 +283,30 @@
       ];
 
       const SPECS = [
-        { name: "Escáner", desc: "Permite inspeccionar el bando de un objetivo (1 vez/partida)." },
-        { name: "Sello", desc: "Aporta +6 extra al reparar o bloquear compuertas." },
-        { name: "Sobrecarga", desc: "Potencia +6 el efecto de su acción principal." },
-        { name: "Sigilo", desc: "Reduce en 1 la sospecha ganada al actuar." },
+        { name: "Escáner", desc: "Inspecciona el bando de un objetivo (1 vez/partida)." },
+        { name: "Sello", desc: "+6 extra al reparar o bloquear compuertas." },
+        { name: "Sobrecarga", desc: "+6 al efecto principal de su acción." },
+        { name: "Sigilo", desc: "-1 sospecha ganada al actuar." },
         { name: "Antídoto", desc: "Evita -6 de pérdida de Oxígeno en la ronda." },
         { name: "Señuelo", desc: "Desvía +1 sospecha hacia otro jugador." },
         { name: "Cortafuegos", desc: "Protege -6 de pérdida de Energía en la ronda." },
-        { name: "Carroña", desc: "Gana ventaja si la nave entra en zona crítica." },
-        { name: "Rastreo", desc: "Marca con +1 sospecha al objetivo observado." },
+        { name: "Carroña", desc: "Ventaja si la nave entra en zona crítica." },
+        { name: "Rastreo", desc: "Marca +1 sospecha al objetivo observado." },
         { name: "Pulso", desc: "Estabiliza +5 de Casco al cerrar su turno." }
       ];
 
       const CRISES = [
         {
           title: "Fuga en compuerta B",
-          desc: "Presión inestable en el sector de carga. Elige protocolo de contención.",
-          aLabel: "Sellar compuerta (alto coste energético)",
-          aEffect: (s) => { s.energy -= 15; s.hull -= 5; return "Protocolo A: se selló la compuerta B."; },
-          bLabel: "Ventilar rápido (fuerte caída de aire)",
-          bEffect: (s) => { s.oxygen -= 20; return "Protocolo B: se ventiló el sector de carga."; }
+          desc: "Presión inestable en el sector de carga.",
+          aLabel: "Sellar compuerta (coste energético)",
+          aEffect: (s) => { s.energy -= 15; s.hull -= 5; return "Protocolo A: compuerta B sellada."; },
+          bLabel: "Ventilar rápido (caída de aire)",
+          bEffect: (s) => { s.oxygen -= 20; return "Protocolo B: sector B ventilado."; }
         },
         {
           title: "Tormenta de micrometeoritos",
-          desc: "Impactos continuos contra el casco exterior.",
+          desc: "Impactos continuos contra el blindaje.",
           aLabel: "Escudos al máximo (consumo severo)",
           aEffect: (s) => { s.energy -= 20; s.hull -= 5; return "Protocolo A: escudos sobrecargados."; },
           bLabel: "Maniobra brusca (daño estructural)",
@@ -297,7 +314,7 @@
         },
         {
           title: "Brote en enfermería",
-          desc: "Filtros biológicos saturados en el ala médica.",
+          desc: "Filtros biológicos saturados.",
           aLabel: "Purga de aire (pérdida de O₂)",
           aEffect: (s) => { s.oxygen -= 18; s.energy -= 5; return "Protocolo A: purga biológica aplicada."; },
           bLabel: "Cuarentena manual (daño en casco/energía)",
@@ -305,11 +322,11 @@
         },
         {
           title: "Apagón parcial del reactor",
-          desc: "Oscilación crítica en la distribución principal.",
+          desc: "Oscilación crítica en el núcleo.",
           aLabel: "Reiniciar núcleo (riesgo mixto)",
-          aEffect: (s) => { s.hull -= 12; s.oxygen -= 10; return "Protocolo A: reinicio de núcleo ejecutado."; },
+          aEffect: (s) => { s.hull -= 12; s.oxygen -= 10; return "Protocolo A: reinicio de núcleo."; },
           bLabel: "Derivar batería (caída de energía)",
-          bEffect: (s) => { s.energy -= 22; return "Protocolo B: batería auxiliar drenada."; }
+          bEffect: (s) => { s.energy -= 22; return "Protocolo B: batería drenada."; }
         }
       ];
 
@@ -318,8 +335,11 @@
       function freshSetupState() {
         return {
           phase: "setup",
+          prevPhase: "setup",
           namesInput: "Ana, Luis, Sofía, Mateo, Elena, Diego",
           cycle: 1,
+          goodRoundsSurvived: 0,
+          targetGoodRounds: 4,
           oxygen: 85,
           energy: 85,
           hull: 85,
@@ -329,10 +349,15 @@
           dealSingle: false,
           actionIdx: 0,
           actionHidden: true,
+          pendingNextIdx: -1,
           privateNotice: "",
           roundNotes: [],
           lastRoundSummary: null,
           crisis: null,
+          ejectedGoodCount: 0,
+          parasiteContamRounds: 0,
+          parasiteContamThisRound: false,
+          energyBlackoutNotice: "",
           winner: null
         };
       }
@@ -344,7 +369,10 @@
       function loadState() {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
-          return raw ? JSON.parse(raw) : null;
+          if (!raw) return null;
+          const parsed = JSON.parse(raw);
+          if (!parsed || !Array.isArray(parsed.players)) return null;
+          return parsed;
         } catch (_) { return null; }
       }
 
@@ -371,29 +399,69 @@
       }
 
       function alivePlayers() {
-        return state.players.filter((p) => p.alive);
+        return state.players.filter((p) => p && p.alive);
       }
 
       function checkEndConditions() {
         clampStats();
-        if (state.oxygen <= 0 || state.energy <= 0 || state.hull <= 0) {
-          state.phase = "gameover";
-          state.winner = "Colapso de la nave. Los Carroñeros vivos reclaman los restos.";
-          return true;
-        }
         const alive = alivePlayers();
-        const hostiles = alive.filter((p) => p.side === "bad").length;
-        const goods = alive.filter((p) => p.side === "good").length;
-        if (hostiles === 0) {
+        const hostiles = alive.filter((p) => p.side === "bad");
+        const goods = alive.filter((p) => p.side === "good");
+
+        // Oxígeno en 0 -> ganan los malos
+        if (state.oxygen <= 0) {
+          const parasiteAlive = hostiles.some((p) => p.role.name === "Parásito");
           state.phase = "gameover";
-          state.winner = "¡Victoria de la Tripulación! No quedan amenazas hostiles.";
+          state.winner = parasiteAlive
+            ? "¡Victoria de los malos (y del Parásito)! El oxígeno llegó a 0."
+            : "¡Victoria de los malos! El oxígeno llegó a 0.";
           return true;
         }
-        if (hostiles >= goods) {
+
+        // Condiciones propias de cada malo
+        const sabAlive = hostiles.find((p) => p.role.name === "Saboteador" && state.hull <= 0);
+        if (sabAlive) {
           state.phase = "gameover";
-          state.winner = "¡Victoria de la facción hostil! Igualan o superan a la Tripulación.";
+          state.winner = `¡Victoria propia del Saboteador (${sabAlive.name})! El casco llegó a 0 con él vivo.`;
           return true;
         }
+
+        const spyWin = hostiles.find((p) => p.role.name === "Espía" && state.ejectedGoodCount >= 2);
+        if (spyWin) {
+          state.phase = "gameover";
+          state.winner = `¡Victoria propia del Espía (${spyWin.name})! Logró la expulsión de 2 buenos.`;
+          return true;
+        }
+
+        // Malos superan o igualan a los buenos
+        if (hostiles.length > 0 && hostiles.length >= goods.length) {
+          state.phase = "gameover";
+          state.winner = "¡Victoria de los malos! Superan o igualan a los buenos en la partida.";
+          return true;
+        }
+
+        // Buenos ganan expulsando a todos los malos
+        if (hostiles.length === 0 && state.players.length > 0) {
+          state.phase = "gameover";
+          state.winner = "¡Victoria de los buenos! Todos los malos fueron expulsados.";
+          return true;
+        }
+
+        // Buenos ganan sobreviviendo rondas = buenos iniciales + 1
+        if (state.goodRoundsSurvived >= state.targetGoodRounds) {
+          const spyClean = hostiles.find((p) => p.role.name === "Espía" && p.suspicion < 3);
+          const parasiteClean = hostiles.find((p) => p.role.name === "Parásito" && state.parasiteContamRounds >= 2);
+          state.phase = "gameover";
+          if (spyClean) {
+            state.winner = `¡Victoria de los buenos por rondas, pero el Espía (${spyClean.name}) cumplió su objetivo secreto!`;
+          } else if (parasiteClean) {
+            state.winner = `¡Victoria de los buenos por rondas, pero el Parásito (${parasiteClean.name}) cumplió su objetivo secreto!`;
+          } else {
+            state.winner = `¡Victoria de los buenos! Sobrevivieron ${state.targetGoodRounds} rondas.`;
+          }
+          return true;
+        }
+
         return false;
       }
 
@@ -415,6 +483,8 @@
         pool = shuffle(pool);
         const specPool = shuffle(SPECS).slice(0, list.length);
 
+        const initialGoods = pool.filter((r) => r.side === "good").length;
+
         state.players = list.map((name, i) => ({
           id: i,
           name,
@@ -428,6 +498,8 @@
         }));
 
         state.cycle = 1;
+        state.goodRoundsSurvived = 0;
+        state.targetGoodRounds = Math.max(2, initialGoods + 1);
         state.oxygen = 85;
         state.energy = 85;
         state.hull = 85;
@@ -437,8 +509,12 @@
         state.roundNotes = [];
         state.lastRoundSummary = null;
         state.privateNotice = "";
-        state.phase = "deal";
+        state.ejectedGoodCount = 0;
+        state.parasiteContamRounds = 0;
+        state.parasiteContamThisRound = false;
+        state.energyBlackoutNotice = "";
         state.winner = null;
+        state.phase = "deal";
         saveState();
         render();
       }
@@ -447,13 +523,16 @@
         state.crisis = CRISES[Math.floor(Math.random() * CRISES.length)];
         state.roundNotes = [];
         state.privateNotice = "";
+        state.parasiteContamThisRound = false;
+        state.energyBlackoutNotice = "";
         state.phase = "crisis";
         saveState();
         render();
       }
 
       function resolveCrisis(choice) {
-        const note = choice === "a" ? state.crisis.aEffect(state) : state.crisis.bEffect(state);
+        const c = state.crisis || CRISES[0];
+        const note = choice === "a" ? c.aEffect(state) : c.bEffect(state);
         clampStats();
         state.roundNotes.push(note);
         if (checkEndConditions()) {
@@ -462,7 +541,7 @@
           return;
         }
         const firstAlive = state.players.findIndex((p) => p.alive);
-        state.actionIdx = firstAlive;
+        state.actionIdx = firstAlive === -1 ? 0 : firstAlive;
         state.actionHidden = true;
         state.privateNotice = "";
         state.phase = "action";
@@ -478,7 +557,8 @@
       }
 
       function applyRoleAction(actor, actionId, targetId, useSpecScan) {
-        const target = state.players.find((p) => p.id === Number(targetId));
+        const targets = alivePlayers().filter((x) => x.id !== actor.id);
+        const target = targets.find((p) => p.id === Number(targetId)) || targets[0] || null;
         const specName = actor.spec.name;
         const stealth = specName === "Sigilo" ? 1 : 0;
         const bonus = specName === "Sobrecarga" ? 6 : 0;
@@ -505,7 +585,7 @@
         } else if (actionId === "med_clear") {
           actor.usedOnce = true;
           actor.suspicion = Math.max(0, actor.suspicion - 2);
-          notice = notice || "Registro propio limpiado.";
+          notice = notice || (actor.role.name === "Carroñero" ? "Rastro borrado." : "Sospecha propia reducida.");
           state.roundNotes.push("Se realizó una limpieza de expediente.");
         } else if (actionId === "tech_repair") {
           state.hull += 16 + bonus + sealBonus;
@@ -536,6 +616,7 @@
           state.oxygen -= 16 + bonus;
           state.hull -= 6;
           actor.suspicion += Math.max(0, 1 - stealth);
+          state.parasiteContamThisRound = true;
           state.roundNotes.push("Alteración biológica en ductos.");
         } else if (actionId === "scan" && target) {
           const bando = target.side === "bad" ? "HOSTIL" : target.side === "neutral" ? "NEUTRAL" : "LEAL";
@@ -543,7 +624,7 @@
           state.roundNotes.push("Se interceptó un registro de tripulante.");
         } else if (actionId === "sab_frame" && target) {
           target.suspicion += 2;
-          const decoy = alivePlayers().find((x) => x.id !== actor.id && x.id !== target.id);
+          const decoy = targets.find((x) => x.id !== target.id);
           if (specName === "Señuelo" && decoy) decoy.suspicion += 1;
           actor.suspicion += Math.max(0, 1 - stealth);
           state.roundNotes.push("Hubo manipulación de sospechas.");
@@ -569,16 +650,48 @@
         return notice;
       }
 
+      function applyHullZeroPenalty() {
+        const extraElims = [];
+        if (state.hull <= 0) {
+          const pool = shuffle(alivePlayers());
+          for (let i = 0; i < 2 && i < pool.length; i++) {
+            pool[i].alive = false;
+            if (pool[i].side === "good") state.ejectedGoodCount += 1;
+            extraElims.push(`${pool[i].name} (${pool[i].role.name})`);
+          }
+          if (extraElims.length) {
+            state.roundNotes.push(`Casco en 0%: eliminados al azar -> ${extraElims.join(", ")}.`);
+          }
+        }
+        return extraElims;
+      }
+
       function closeRoundSummary(expulsionText) {
+        if (state.parasiteContamThisRound) {
+          state.parasiteContamRounds += 1;
+        }
+        applyHullZeroPenalty();
         clampStats();
+
+        if (state.energy <= 0) {
+          state.energyBlackoutNotice = "Energía en 0%: se bloquea el avance de ronda hacia la victoria por turnos de los buenos.";
+        } else {
+          state.goodRoundsSurvived += 1;
+          state.energyBlackoutNotice = "";
+        }
+
         state.lastRoundSummary = {
           cycle: state.cycle,
+          goodRoundsSurvived: state.goodRoundsSurvived,
+          targetGoodRounds: state.targetGoodRounds,
           oxygen: state.oxygen,
           energy: state.energy,
           hull: state.hull,
+          blackout: state.energyBlackoutNotice,
           expulsionText,
           notes: state.roundNotes.slice()
         };
+
         if (checkEndConditions()) {
           saveState();
           render();
@@ -593,6 +706,7 @@
         const p = state.players.find((x) => x.id === Number(id));
         if (!p || !p.alive) return;
         p.alive = false;
+        if (p.side === "good") state.ejectedGoodCount += 1;
         closeRoundSummary(`${p.name} fue expulsado (${p.role.name} / ${p.spec.name}).`);
       }
 
@@ -625,270 +739,328 @@
         }[m]));
       }
 
+      function renderTutorial() {
+        const app = document.getElementById("app");
+        app.innerHTML = `
+          <h2>Tutorial · Protocolo en la Cuarentena</h2>
+          <p>Juego presencial de 4 a 10 jugadores pasando un solo celular.</p>
+          <h3>1. Recursos y reglas críticas</h3>
+          <ul class="rules">
+            <li><b>Ocultos en ronda:</b> Oxígeno, Energía y Casco solo se revelan al cierre de cada ronda.</li>
+            <li><b>Oxígeno = 0:</b> victoria inmediata de los malos.</li>
+            <li><b>Energía = 0:</b> no hay derrota instantánea, pero se <b>congela el progreso de rondas</b> para la victoria por turnos de los buenos.</li>
+            <li><b>Casco = 0:</b> al final de cada ronda se eliminan <b>2 jugadores al azar</b>.</li>
+          </ul>
+          <h3>2. Condiciones de victoria</h3>
+          <ul class="rules">
+            <li><b>Buenos:</b> expulsar a todos los malos o sobrevivir <b>Buenos iniciales + 1</b> rondas.</li>
+            <li><b>Malos (general):</b> igualar o superar a los buenos en la partida.</li>
+            <li><b>Saboteador:</b> gana también si el Casco llega a 0 con él vivo.</li>
+            <li><b>Parásito:</b> gana si O₂ llega a 0 o si contamina ≥ 2 rondas y sigue vivo al final.</li>
+            <li><b>Espía:</b> gana si logran expulsar a 2 buenos o si cierra con sospecha &lt; 3.</li>
+            <li><b>Carroñero:</b> neutral; sobrevive al colapso o queda entre los últimos 2 vivos.</li>
+          </ul>
+          <h3>3. Roles y especialidades</h3>
+          <div class="summary-box">
+            ${MAINS.map((m) => `<div><b>${escapeHtml(m.name)}</b> (${m.side === "bad" ? "Malo" : m.side === "neutral" ? "Neutral" : "Bueno"}): ${escapeHtml(m.winText)}</div>`).join("")}
+          </div>
+          <button id="btnCloseTut" type="button">Volver a la partida</button>
+        `;
+        document.getElementById("btnCloseTut").addEventListener("click", () => {
+          state.phase = state.prevPhase || "setup";
+          render();
+        });
+      }
+
       function render() {
         const app = document.getElementById("app");
+        try {
+          if (state.phase === "tutorial") {
+            renderTutorial();
+            return;
+          }
 
-        if (state.phase === "setup") {
-          app.innerHTML = `
-            <p>Escribe 4 a 10 nombres separados por coma. Durante la ronda los recursos están ocultos; se revelan al final de cada ronda.</p>
-            <input id="namesInput" value="${escapeHtml(state.namesInput)}" />
-            <button id="btnDeal" type="button">Repartir roles y empezar</button>
-            ${state.players.length ? `<button id="btnResume" class="secondary" type="button">Reanudar partida guardada</button>` : ""}
-          `;
-          document.getElementById("namesInput").addEventListener("input", (e) => {
-            state.namesInput = e.target.value;
-            saveState();
-          });
-          document.getElementById("btnDeal").addEventListener("click", dealRoles);
-          const btnResume = document.getElementById("btnResume");
-          if (btnResume) btnResume.addEventListener("click", () => { startCrisis(); });
-          return;
-        }
-
-        if (state.phase === "deal") {
-          const p = state.players[state.dealIdx];
-          app.innerHTML = `
-            <p class="small">Reparto secreto · Ronda ${state.cycle}</p>
-            <div class="panel ${state.dealHidden ? "locked" : ""}">
-              <strong>Turno de ${escapeHtml(p.name)} (${state.dealIdx + 1}/${state.players.length})</strong>
-              ${
-                state.dealHidden
-                  ? "<p>Pasa el celular en privado y toca para ver tu identidad.</p>"
-                  : `<div class="pills">
-                       <span class="pill">Rol: <b>${escapeHtml(p.role.name)}</b></span>
-                       <span class="pill">Especialidad: <b>${escapeHtml(p.spec.name)}</b></span>
-                       <span class="pill">Bando: <b>${p.side === "bad" ? "Hostil" : p.side === "neutral" ? "Neutral" : "Leal"}</b></span>
-                     </div>
-                     <div class="dossier">
-                       <div><b>Cualidad del rol:</b> ${escapeHtml(p.role.trait)}</div>
-                       <div><b>Habilidad:</b> ${escapeHtml(p.role.skill)}</div>
-                       <div><b>Especialidad:</b> ${escapeHtml(p.spec.desc)}</div>
-                     </div>`
-              }
-            </div>
-            <button id="btnDealToggle" type="button">${
-              state.dealHidden ? "Mostrar mi rol" : state.dealSingle ? "Ocultar y volver a la ronda" : "Ocultar y siguiente"
-            }</button>
-            <div class="pills">
-              ${state.players.map((pl, i) => `<button type="button" class="secondary small-btn" data-reopen="${i}">Revisar ${escapeHtml(pl.name)}</button>`).join("")}
-            </div>
-          `;
-          document.getElementById("btnDealToggle").addEventListener("click", () => {
-            if (state.dealHidden) {
-              state.dealHidden = false;
-            } else if (state.dealSingle) {
-              state.dealHidden = true;
-              state.dealSingle = false;
-              state.phase = "crisis";
-            } else {
-              state.dealHidden = true;
-              if (state.dealIdx + 1 >= state.players.length) {
-                startCrisis();
-                return;
-              }
-              state.dealIdx += 1;
+          if (state.phase === "setup") {
+            app.innerHTML = `
+              <p>Escribe 4 a 10 nombres separados por coma. Recursos ocultos durante la ronda; se revelan al final.</p>
+              <input id="namesInput" value="${escapeHtml(state.namesInput)}" />
+              <button id="btnDeal" type="button">Repartir roles y empezar</button>
+              ${state.players.length ? `<button id="btnResume" class="secondary" type="button">Reanudar ronda actual</button>` : ""}
+            `;
+            document.getElementById("namesInput").addEventListener("input", (e) => {
+              state.namesInput = e.target.value;
+              saveState();
+            });
+            document.getElementById("btnDeal").addEventListener("click", dealRoles);
+            const btnResume = document.getElementById("btnResume");
+            if (btnResume) {
+              btnResume.addEventListener("click", () => {
+                state.phase = state.crisis ? "crisis" : "deal";
+                render();
+              });
             }
-            saveState();
-            render();
-          });
-          app.querySelectorAll("[data-reopen]").forEach((b) => {
-            b.addEventListener("click", () => {
-              state.dealIdx = Number(b.dataset.reopen);
-              state.dealHidden = false;
-              state.dealSingle = true;
+            return;
+          }
+
+          if (state.phase === "deal") {
+            const p = state.players[state.dealIdx] || state.players[0];
+            app.innerHTML = `
+              <p class="small">Reparto secreto · Meta buenos: ${state.targetGoodRounds} rondas</p>
+              <div class="panel ${state.dealHidden ? "locked" : ""}">
+                <strong>Turno de ${escapeHtml(p.name)} (${state.dealIdx + 1}/${state.players.length})</strong>
+                ${
+                  state.dealHidden
+                    ? "<p>Pasa el celular en privado y toca para ver tu identidad.</p>"
+                    : `<div class="pills">
+                         <span class="pill">Rol: <b>${escapeHtml(p.role.name)}</b></span>
+                         <span class="pill">Especialidad: <b>${escapeHtml(p.spec.name)}</b></span>
+                         <span class="pill">Bando: <b>${p.side === "bad" ? "Hostil" : p.side === "neutral" ? "Neutral" : "Leal"}</b></span>
+                       </div>
+                       <div class="dossier">
+                         <div><b>Victoria:</b> ${escapeHtml(p.role.winText)}</div>
+                         <div><b>Cualidad:</b> ${escapeHtml(p.role.trait)}</div>
+                         <div><b>Habilidad:</b> ${escapeHtml(p.role.skill)}</div>
+                         <div><b>Especialidad:</b> ${escapeHtml(p.spec.desc)}</div>
+                       </div>`
+                }
+              </div>
+              <button id="btnDealToggle" type="button">${
+                state.dealHidden ? "Mostrar mi rol" : state.dealSingle ? "Ocultar y volver" : "Ocultar y siguiente"
+              }</button>
+              <div class="pills">
+                ${state.players.map((pl, i) => `<button type="button" class="secondary small-btn" data-reopen="${i}">Revisar ${escapeHtml(pl.name)}</button>`).join("")}
+              </div>
+            `;
+            document.getElementById("btnDealToggle").addEventListener("click", () => {
+              if (state.dealHidden) {
+                state.dealHidden = false;
+              } else if (state.dealSingle) {
+                state.dealHidden = true;
+                state.dealSingle = false;
+                state.phase = state.crisis ? "crisis" : "deal";
+              } else {
+                state.dealHidden = true;
+                if (state.dealIdx + 1 >= state.players.length) {
+                  startCrisis();
+                  return;
+                }
+                state.dealIdx += 1;
+              }
               saveState();
               render();
             });
-          });
-          return;
-        }
+            app.querySelectorAll("[data-reopen]").forEach((b) => {
+              b.addEventListener("click", () => {
+                state.dealIdx = Number(b.dataset.reopen);
+                state.dealHidden = false;
+                state.dealSingle = true;
+                saveState();
+                render();
+              });
+            });
+            return;
+          }
 
-        if (state.phase === "crisis") {
-          const c = state.crisis;
-          app.innerHTML = `
-            <p class="small">Ronda ${state.cycle} · Crisis (estado de la nave oculto hasta el final)</p>
-            <div class="panel alert">
-              <strong>${escapeHtml(c.title)}</strong>
-              <p>${escapeHtml(c.desc)}</p>
-            </div>
-            <button id="btnCrisisA" type="button">${escapeHtml(c.aLabel)}</button>
-            <button id="btnCrisisB" class="secondary" type="button">${escapeHtml(c.bLabel)}</button>
-          `;
-          document.getElementById("btnCrisisA").addEventListener("click", () => resolveCrisis("a"));
-          document.getElementById("btnCrisisB").addEventListener("click", () => resolveCrisis("b"));
-          return;
-        }
+          if (state.phase === "crisis") {
+            const c = state.crisis || CRISES[0];
+            app.innerHTML = `
+              <p class="small">Ronda ${state.cycle} · Rondas válidas buenos: ${state.goodRoundsSurvived}/${state.targetGoodRounds}</p>
+              <div class="panel alert">
+                <strong>${escapeHtml(c.title)}</strong>
+                <p>${escapeHtml(c.desc)}</p>
+              </div>
+              <button id="btnCrisisA" type="button">${escapeHtml(c.aLabel)}</button>
+              <button id="btnCrisisB" class="secondary" type="button">${escapeHtml(c.bLabel)}</button>
+            `;
+            document.getElementById("btnCrisisA").addEventListener("click", () => resolveCrisis("a"));
+            document.getElementById("btnCrisisB").addEventListener("click", () => resolveCrisis("b"));
+            return;
+          }
 
-        if (state.phase === "action") {
-          const p = state.players[state.actionIdx];
-          const targets = alivePlayers().filter((x) => x.id !== p.id);
-          const availableActions = p.role.actions.filter((a) => !(a.once && p.usedOnce));
+          if (state.phase === "action") {
+            const p = state.players[state.actionIdx] || alivePlayers()[0] || state.players[0];
+            const targets = alivePlayers().filter((x) => x.id !== p.id);
+            const availableActions = (p.role.actions || []).filter((a) => !(a.once && p.usedOnce));
 
-          app.innerHTML = `
-            <p class="small">Ronda ${state.cycle} · Acciones privadas (${state.actionIdx + 1}/${state.players.length})</p>
-            <div class="panel ${state.actionHidden ? "locked" : "info"}">
-              <strong>Turno de ${escapeHtml(p.name)}</strong>
-              ${
-                state.privateNotice
-                  ? `<div class="action-card"><b>Aviso privado:</b> ${escapeHtml(state.privateNotice)}</div>`
-                  : ""
-              }
+            app.innerHTML = `
+              <p class="small">Ronda ${state.cycle} · Acciones privadas</p>
+              <div class="panel ${state.actionHidden ? "locked" : "info"}">
+                <strong>Turno de ${escapeHtml(p.name)}</strong>
+                ${
+                  state.actionHidden
+                    ? "<p>Pasa el celular a " + escapeHtml(p.name) + " para ver su rol y actuar.</p>"
+                    : `<div class="pills">
+                         <span class="pill">Rol: <b>${escapeHtml(p.role.name)}</b></span>
+                         <span class="pill">Esp.: <b>${escapeHtml(p.spec.name)}</b></span>
+                       </div>
+                       <div class="dossier">
+                         <div><b>Victoria:</b> ${escapeHtml(p.role.winText)}</div>
+                         <div><b>Habilidad:</b> ${escapeHtml(p.role.skill)}</div>
+                         <div><b>Especialidad:</b> ${escapeHtml(p.spec.desc)}</div>
+                       </div>
+                       <label class="small">Acción de tu rol</label>
+                       <select id="actId">
+                         ${availableActions.map((a) => `<option value="${a.id}">${escapeHtml(a.label)}</option>`).join("")}
+                       </select>
+                       ${
+                         targets.length
+                           ? `<label class="small">Objetivo</label>
+                              <select id="actTarget">
+                                ${targets.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join("")}
+                              </select>`
+                           : ""
+                       }
+                       ${
+                         p.spec.name === "Escáner" && !p.usedSpecScan && targets.length
+                           ? `<label class="small" style="display:block;margin-top:8px;">
+                                <input type="checkbox" id="chkScan" style="width:auto;margin-right:6px;" />
+                                Usar Escáner de especialidad sobre el objetivo (1 uso/partida)
+                              </label>`
+                           : ""
+                       }`
+                }
+              </div>
               ${
                 state.actionHidden
-                  ? "<p>Pasa el celular a " + escapeHtml(p.name) + " para ver su rol y elegir acción.</p>"
-                  : `<div class="pills">
-                       <span class="pill">Rol: <b>${escapeHtml(p.role.name)}</b></span>
-                       <span class="pill">Esp.: <b>${escapeHtml(p.spec.name)}</b></span>
-                     </div>
-                     <div class="dossier">
-                       <div><b>Rol:</b> ${escapeHtml(p.role.skill)}</div>
-                       <div><b>Especialidad:</b> ${escapeHtml(p.spec.desc)}</div>
-                     </div>
-                     <label class="small">Acción de tu rol</label>
-                     <select id="actId">
-                       ${availableActions.map((a) => `<option value="${a.id}">${escapeHtml(a.label)}</option>`).join("")}
-                     </select>
-                     <label class="small">Objetivo (si aplica)</label>
-                     <select id="actTarget">
-                       ${targets.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join("")}
-                     </select>
-                     ${
-                       p.spec.name === "Escáner" && !p.usedSpecScan
-                         ? `<label class="small" style="display:block;margin-top:8px;">
-                              <input type="checkbox" id="chkScan" style="width:auto;margin-right:6px;" />
-                              Usar Escáner de especialidad sobre el objetivo (1 uso/partida)
-                            </label>`
-                         : ""
-                     }`
+                  ? `<button id="btnOpenAct" type="button">Ver mi rol y actuar</button>`
+                  : `<button id="btnConfirmAct" type="button">Confirmar acción y ocultar</button>`
               }
-            </div>
-            ${
-              state.actionHidden
-                ? `<button id="btnOpenAct" type="button">Ver mi rol y actuar</button>`
-                : `<button id="btnConfirmAct" type="button">Confirmar acción y ocultar</button>`
-            }
-          `;
+            `;
 
-          const btnOpen = document.getElementById("btnOpenAct");
-          if (btnOpen) {
-            btnOpen.addEventListener("click", () => {
-              state.actionHidden = false;
-              saveState();
-              render();
-            });
+            const btnOpen = document.getElementById("btnOpenAct");
+            if (btnOpen) {
+              btnOpen.addEventListener("click", () => {
+                state.actionHidden = false;
+                saveState();
+                render();
+              });
+            }
+
+            const btnConfirm = document.getElementById("btnConfirmAct");
+            if (btnConfirm) {
+              btnConfirm.addEventListener("click", () => {
+                const actId = document.getElementById("actId").value;
+                const targetId = document.getElementById("actTarget")?.value;
+                const useScan = Boolean(document.getElementById("chkScan")?.checked);
+                const notice = applyRoleAction(p, actId, targetId, useScan);
+                const next = nextAliveIdx(state.actionIdx);
+
+                if (notice) {
+                  state.privateNotice = notice;
+                  state.actionHidden = true;
+                  state.pendingNextIdx = next;
+                  state.phase = "notice";
+                } else if (next === -1) {
+                  state.phase = "vote";
+                } else {
+                  state.actionIdx = next;
+                  state.actionHidden = true;
+                }
+                saveState();
+                render();
+              });
+            }
+            return;
           }
 
-          const btnConfirm = document.getElementById("btnConfirmAct");
-          if (btnConfirm) {
-            btnConfirm.addEventListener("click", () => {
-              const actId = document.getElementById("actId").value;
-              const targetId = document.getElementById("actTarget")?.value;
-              const useScan = Boolean(document.getElementById("chkScan")?.checked);
-              const notice = applyRoleAction(p, actId, targetId, useScan);
-              const next = nextAliveIdx(state.actionIdx);
-
-              if (notice) {
-                state.privateNotice = notice;
-                state.actionHidden = true;
-                state.pendingNextIdx = next;
-                state.phase = "notice";
-              } else if (next === -1) {
+          if (state.phase === "notice") {
+            app.innerHTML = `
+              <p class="small">Información privada</p>
+              <div class="panel info">
+                <strong>Resultado secreto</strong>
+                <p>${escapeHtml(state.privateNotice)}</p>
+              </div>
+              <button id="btnContinueNotice" type="button">Ocultar y pasar el celular</button>
+            `;
+            document.getElementById("btnContinueNotice").addEventListener("click", () => {
+              state.privateNotice = "";
+              if (state.pendingNextIdx === -1) {
                 state.phase = "vote";
               } else {
-                state.actionIdx = next;
+                state.actionIdx = state.pendingNextIdx;
                 state.actionHidden = true;
               }
               saveState();
               render();
             });
+            return;
           }
-          return;
-        }
 
-        if (state.phase === "notice") {
-          app.innerHTML = `
-            <p class="small">Información privada</p>
-            <div class="panel info">
-              <strong>Resultado secreto</strong>
-              <p>${escapeHtml(state.privateNotice)}</p>
-            </div>
-            <button id="btnContinueNotice" type="button">Ocultar y pasar el celular</button>
-          `;
-          document.getElementById("btnContinueNotice").addEventListener("click", () => {
-            state.privateNotice = "";
-            if (state.pendingNextIdx === -1) {
-              state.phase = "vote";
-            } else {
-              state.actionIdx = state.pendingNextIdx;
-              state.actionHidden = true;
-            }
-            saveState();
+          if (state.phase === "vote") {
+            app.innerHTML = `
+              <p class="small">Ronda ${state.cycle} · Debate y compuerta</p>
+              <div class="panel">
+                <strong>Sospecha acumulada</strong>
+                ${state.players.map((pl) => `
+                  <div style="margin-top:8px;">
+                    <span class="${pl.alive ? "tag-alive" : "tag-dead"}">${pl.alive ? "ACTIVO" : "FUERA"}</span>
+                    <b>${escapeHtml(pl.name)}</b> · Sospecha: ${pl.suspicion}
+                    ${pl.alive ? `<button type="button" class="danger small-btn" data-eject="${pl.id}">Expulsar</button>` : ""}
+                  </div>
+                `).join("")}
+              </div>
+              <button id="btnSkipVote" class="secondary" type="button">No expulsar y cerrar ronda</button>
+            `;
+            app.querySelectorAll("[data-eject]").forEach((b) => {
+              b.addEventListener("click", () => ejectPlayer(b.dataset.eject));
+            });
+            document.getElementById("btnSkipVote").addEventListener("click", () => {
+              closeRoundSummary("Nadie fue expulsado en esta ronda.");
+            });
+            return;
+          }
+
+          if (state.phase === "summary") {
+            const s = state.lastRoundSummary;
+            app.innerHTML = `
+              <p class="small">Fin de la ronda ${s.cycle} · Rondas válidas buenos: ${s.goodRoundsSurvived}/${s.targetGoodRounds}</p>
+              ${renderStats(s.oxygen, s.energy, s.hull)}
+              ${s.blackout ? `<div class="panel locked"><b>Apagón:</b> ${escapeHtml(s.blackout)}</div>` : ""}
+              <div class="summary-box">
+                <div><b>Resolución:</b> ${escapeHtml(s.expulsionText)}</div>
+                ${s.notes.map((n) => `<div>${escapeHtml(n)}</div>`).join("")}
+              </div>
+              <button id="btnNextCycle" type="button">Iniciar ronda ${s.cycle + 1}</button>
+            `;
+            document.getElementById("btnNextCycle").addEventListener("click", () => {
+              state.cycle += 1;
+              startCrisis();
+            });
+            return;
+          }
+
+          if (state.phase === "gameover") {
+            app.innerHTML = `
+              <div class="panel alert">
+                <strong>Fin de la partida</strong>
+                <p>${escapeHtml(state.winner || "")}</p>
+              </div>
+              ${renderStats(state.oxygen, state.energy, state.hull)}
+              <h2>Identidades reveladas</h2>
+              <div class="summary-box">
+                ${state.players.map((pl) => `
+                  <div><b>${escapeHtml(pl.name)}</b>: ${escapeHtml(pl.role.name)} + ${escapeHtml(pl.spec.name)} (${pl.alive ? "Vivo" : "Expulsado"})</div>
+                `).join("")}
+              </div>
+              <button id="btnPlayAgain" type="button">Nueva partida (mismos nombres)</button>
+            `;
+            document.getElementById("btnPlayAgain").addEventListener("click", dealRoles);
+          }
+        } catch (err) {
+          app.innerHTML = `<div class="panel alert"><b>Error recuperable:</b> ${escapeHtml(err && err.message ? err.message : String(err))}</div><button id="btnErrReset" type="button">Limpiar estado y reiniciar</button>`;
+          document.getElementById("btnErrReset")?.addEventListener("click", () => {
+            try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+            state = freshSetupState();
             render();
           });
-          return;
-        }
-
-        if (state.phase === "vote") {
-          app.innerHTML = `
-            <p class="small">Ronda ${state.cycle} · Debate y expulsión</p>
-            <div class="panel">
-              <strong>Marcas acumuladas en la mesa</strong>
-              ${state.players.map((pl) => `
-                <div style="margin-top:8px;">
-                  <span class="${pl.alive ? "tag-alive" : "tag-dead"}">${pl.alive ? "ACTIVO" : "FUERA"}</span>
-                  <b>${escapeHtml(pl.name)}</b> · Sospecha: ${pl.suspicion}
-                  ${pl.alive ? `<button type="button" class="danger small-btn" data-eject="${pl.id}">Expulsar</button>` : ""}
-                </div>
-              `).join("")}
-            </div>
-            <button id="btnSkipVote" class="secondary" type="button">No expulsar y cerrar ronda</button>
-          `;
-          app.querySelectorAll("[data-eject]").forEach((b) => {
-            b.addEventListener("click", () => ejectPlayer(b.dataset.eject));
-          });
-          document.getElementById("btnSkipVote").addEventListener("click", () => {
-            closeRoundSummary("Nadie fue expulsado en esta ronda.");
-          });
-          return;
-        }
-
-        if (state.phase === "summary") {
-          const s = state.lastRoundSummary;
-          app.innerHTML = `
-            <p class="small">Fin de la ronda ${s.cycle} · Reporte de la nave</p>
-            ${renderStats(s.oxygen, s.energy, s.hull)}
-            <div class="summary-box">
-              <div><b>Resolución:</b> ${escapeHtml(s.expulsionText)}</div>
-              ${s.notes.map((n) => `<div>${escapeHtml(n)}</div>`).join("")}
-            </div>
-            <button id="btnNextCycle" type="button">Iniciar ronda ${s.cycle + 1}</button>
-          `;
-          document.getElementById("btnNextCycle").addEventListener("click", () => {
-            state.cycle += 1;
-            startCrisis();
-          });
-          return;
-        }
-
-        if (state.phase === "gameover") {
-          app.innerHTML = `
-            <div class="panel alert">
-              <strong>Fin de la partida</strong>
-              <p>${escapeHtml(state.winner || "")}</p>
-            </div>
-            ${renderStats(state.oxygen, state.energy, state.hull)}
-            <h2>Identidades reveladas</h2>
-            <div class="summary-box">
-              ${state.players.map((pl) => `
-                <div><b>${escapeHtml(pl.name)}</b>: ${escapeHtml(pl.role.name)} + ${escapeHtml(pl.spec.name)} (${pl.alive ? "Vivo" : "Expulsado"})</div>
-              `).join("")}
-            </div>
-            <button id="btnPlayAgain" type="button">Nueva partida (mismos nombres)</button>
-          `;
-          document.getElementById("btnPlayAgain").addEventListener("click", dealRoles);
         }
       }
 
+      document.getElementById("btnTutorial").addEventListener("click", () => {
+        if (state.phase !== "tutorial") state.prevPhase = state.phase;
+        state.phase = "tutorial";
+        render();
+      });
       document.getElementById("btnGlobalReset").addEventListener("click", resetAllGame);
       render();
     })();
