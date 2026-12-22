@@ -17,17 +17,24 @@
       -webkit-tap-highlight-color: transparent;
     }
     .card {
-      max-width: 540px;
+      max-width: 560px;
       margin: 0 auto;
       background: #131b29;
       border: 1px solid #26344d;
       border-radius: 16px;
       padding: 18px;
     }
-    h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0; font-size: 1.3rem; }
     h2 { margin: 14px 0 6px; font-size: 1.05rem; }
-    p { color: #9fb0c7; line-height: 1.45; margin: 6px 0; font-size: 0.95rem; }
-    .small { font-size: 0.85rem; color: #8da2bd; }
+    p { color: #9fb0c7; line-height: 1.45; margin: 6px 0; font-size: 0.94rem; }
+    .small { font-size: 0.84rem; color: #8da2bd; }
     .stats {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -53,7 +60,7 @@
       border: 1px solid #26344d;
       background: #0b0f17;
       color: #fff;
-      font-size: 0.98rem;
+      font-size: 0.96rem;
       margin-top: 6px;
     }
     button {
@@ -63,14 +70,27 @@
       border-radius: 12px;
       padding: 13px 14px;
       font-weight: 700;
-      font-size: 0.98rem;
+      font-size: 0.96rem;
       cursor: pointer;
       width: 100%;
       margin-top: 10px;
     }
     button.secondary { background: #1f2b3d; border: 1px solid #334663; }
     button.danger { background: #8e2430; }
-    button.small-btn { width: auto; padding: 8px 12px; font-size: 0.88rem; margin: 4px 4px 0 0; display: inline-block; }
+    button.mini {
+      width: auto;
+      margin: 0;
+      padding: 7px 11px;
+      font-size: 0.82rem;
+      border-radius: 9px;
+    }
+    button.small-btn {
+      width: auto;
+      padding: 8px 12px;
+      font-size: 0.86rem;
+      margin: 6px 6px 0 0;
+      display: inline-block;
+    }
     button:active { transform: scale(0.98); }
     .panel {
       background: #0b0f17;
@@ -89,86 +109,207 @@
       border: 1px solid #26344d;
       padding: 6px 10px;
       border-radius: 999px;
-      font-size: 0.88rem;
+      font-size: 0.85rem;
     }
-    .log {
-      max-height: 150px;
-      overflow-y: auto;
+    .dossier {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #111827;
+      border: 1px solid #223047;
+    }
+    .dossier div { margin: 4px 0; font-size: 0.88rem; color: #c7d5e8; }
+    .summary-box {
       background: #0b0f17;
       border: 1px solid #26344d;
       border-radius: 12px;
-      padding: 10px 12px;
+      padding: 12px 14px;
       margin-top: 10px;
-      font-size: 0.86rem;
     }
-    .log div { padding: 4px 0; border-bottom: 1px solid #182233; color: #b7c6d9; }
-    .log div:last-child { border-bottom: 0; }
-    .row-flex { display: flex; gap: 8px; flex-wrap: wrap; }
-    .row-flex > button { flex: 1 1 140px; }
+    .summary-box div { padding: 4px 0; border-bottom: 1px solid #182233; font-size: 0.9rem; color: #c7d5e8; }
+    .summary-box div:last-child { border-bottom: 0; }
     .tag-alive { color: #3fb950; font-weight: 700; }
     .tag-dead { color: #f85149; font-weight: 700; }
+    .action-card {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: #111827;
+      border: 1px solid #26344d;
+    }
   </style>
 </head>
 <body>
   <div class="card">
-    <h1>Protocolo en la Cuarentena</h1>
+    <div class="topbar">
+      <h1>Protocolo en la Cuarentena</h1>
+      <button id="btnGlobalReset" class="secondary mini" type="button">Reiniciar partida</button>
+    </div>
     <div id="app"></div>
   </div>
 
   <script>
     (function () {
-      const STORAGE_KEY = "protocolo_cuarentena_v2";
+      const STORAGE_KEY = "protocolo_cuarentena_v3";
 
       const MAINS = [
-        { name: "Tripulación", side: "good", desc: "Mantén la nave estable y detecta sabotajes." },
-        { name: "Médico", side: "good", desc: "Puede estabilizar contagios o proteger un tripulante." },
-        { name: "Técnico", side: "good", desc: "Repara sistemas con mayor eficiencia." },
-        { name: "Seguridad", side: "good", desc: "Vigila accesos y reduce el riesgo de asalto." },
-        { name: "Ingeniero", side: "good", desc: "Optimiza energía y sellos estructurales." },
-        { name: "Piloto", side: "good", desc: "Evita desvíos letales en crisis orbitales." },
-        { name: "Saboteador", side: "bad", desc: "Daña recursos sin delatarse en la votación." },
-        { name: "Parásito", side: "bad", desc: "Corrompe el casco y el oxígeno en silencio." },
-        { name: "Espía", side: "bad", desc: "Siembra desconfianza y altera registros." },
-        { name: "Carroñero", side: "neutral", desc: "Sobrevive al colapso; gana si queda en el top final o la nave cae con él vivo." }
+        {
+          name: "Tripulación",
+          side: "good",
+          trait: "Ojo clínico: detecta con facilidad incoherencias en el debate.",
+          skill: "Ronda de vigilancia: +1 punto de certeza al marcar sospecha.",
+          actions: [
+            { id: "stabilize", label: "Purgar filtros de aire (+12 O₂, -6 E)", needsTarget: false },
+            { id: "accuse", label: "Levantar sospecha formal sobre un tripulante", needsTarget: true },
+            { id: "hold", label: "Cubrir compuerta (sin gasto, reduce presión)", needsTarget: false }
+          ]
+        },
+        {
+          name: "Médico",
+          side: "good",
+          trait: "Protocolo sanitario: resiste contagios y lee síntomas.",
+          skill: "Estabilización clínica: +14 O₂ y -1 sospecha propia (1 vez por partida).",
+          actions: [
+            { id: "med_purge", label: "Aplicar protocolo sanitario (+14 O₂, -5 E)", needsTarget: false },
+            { id: "med_clear", label: "Limpiar sospecha propia (1 uso/partida)", needsTarget: false, once: true },
+            { id: "accuse", label: "Registrar alerta médica sobre alguien", needsTarget: true }
+          ]
+        },
+        {
+          name: "Técnico",
+          side: "good",
+          trait: "Manos de taller: saca más rendimiento a cada placa.",
+          skill: "Soldadura rápida: +16 Casco al reparar.",
+          actions: [
+            { id: "tech_repair", label: "Soldar brechas del casco (+16 C, -8 E)", needsTarget: false },
+            { id: "stabilize", label: "Ajustar válvulas (+8 O₂, -4 E)", needsTarget: false },
+            { id: "accuse", label: "Auditar herramientas de un jugador", needsTarget: true }
+          ]
+        },
+        {
+          name: "Seguridad",
+          side: "good",
+          trait: "Presencia disuasoria: frena intentos de asalto directo.",
+          skill: "Cacheo de sector: +2 sospecha al objetivo marcado.",
+          actions: [
+            { id: "sec_lock", label: "Bloquear accesos (+8 C, -6 E)", needsTarget: false },
+            { id: "sec_mark", label: "Interrogar y subir sospecha (+2)", needsTarget: true },
+            { id: "hold", label: "Ronda armada en pasillos", needsTarget: false }
+          ]
+        },
+        {
+          name: "Ingeniero",
+          side: "good",
+          trait: "Arquitectura de núcleo: evita picos en el reactor.",
+          skill: "Derivación limpia: +14 Energía con menor caída de casco.",
+          actions: [
+            { id: "eng_power", label: "Rebalancear reactor (+14 E, -5 C)", needsTarget: false },
+            { id: "tech_repair", label: "Reforzar mamparos (+12 C, -7 E)", needsTarget: false },
+            { id: "accuse", label: "Revisar logs de energía de alguien", needsTarget: true }
+          ]
+        },
+        {
+          name: "Piloto",
+          side: "good",
+          trait: "Reflejos orbitales: compensa sacudidas de la nave.",
+          skill: "Corrección de rumbo: +10 O₂ y +6 Casco en maniobra.",
+          actions: [
+            { id: "pilot_course", label: "Corregir trayectoria (+10 O₂, +6 C, -9 E)", needsTarget: false },
+            { id: "hold", label: "Mantener inercia estable", needsTarget: false },
+            { id: "accuse", label: "Señalar fallo de cabina en alguien", needsTarget: true }
+          ]
+        },
+        {
+          name: "Saboteador",
+          side: "bad",
+          trait: "Infiltrado técnico: sabe disfrazar fallos como desgaste.",
+          skill: "Cortocircuito encubierto: daña Energía y Casco sin subir tu sospecha.",
+          actions: [
+            { id: "sab_reactor", label: "Provocar cortocircuito (-14 E, -8 C)", needsTarget: false },
+            { id: "sab_frame", label: "Sembrar culpa en un tripulante (+2 sospecha)", needsTarget: true },
+            { id: "fake_aid", label: "Fingir mantenimiento (+4 O₂, -6 E)", needsTarget: false }
+          ]
+        },
+        {
+          name: "Parásito",
+          side: "bad",
+          trait: "Infección latente: consume el entorno en silencio.",
+          skill: "Esporas en ductos: reduce Oxígeno y Casco en la ronda.",
+          actions: [
+            { id: "para_vent", label: "Contaminar ductos (-16 O₂, -6 C)", needsTarget: false },
+            { id: "sab_frame", label: "Contagiar sospecha a un objetivo (+1)", needsTarget: true },
+            { id: "hold", label: "Hibernar en sombras", needsTarget: false }
+          ]
+        },
+        {
+          name: "Espía",
+          side: "bad",
+          trait: "Doble identidad: lee lealtades y manipula la mesa.",
+          skill: "Intercepción: revela el bando exacto de un jugador.",
+          actions: [
+            { id: "scan", label: "Interceptar expediente (ver bando)", needsTarget: true },
+            { id: "sab_frame", label: "Alterar registro de sospecha (+2)", needsTarget: true },
+            { id: "fake_aid", label: "Simular apoyo técnico (+6 E, -4 C)", needsTarget: false }
+          ]
+        },
+        {
+          name: "Carroñero",
+          side: "neutral",
+          trait: "Oportunista: no le importa el bando, solo su salida.",
+          skill: "Saqueo limpio: roba suministros y puede limpiar su marca.",
+          actions: [
+            { id: "scav_loot", label: "Saquear pañol (-10 O₂, -8 E, +1 sospecha rival)", needsTarget: true },
+            { id: "med_clear", label: "Borrar rastro propio (1 uso/partida)", needsTarget: false, once: true },
+            { id: "hold", label: "Esperar el colapso en silencio", needsTarget: false }
+          ]
+        }
       ];
 
       const SPECS = [
-        "Escáner", "Sello", "Sobrecarga", "Sigilo", "Antídoto",
-        "Señuelo", "Cortafuegos", "Carroña", "Rastreo", "Pulso"
+        { name: "Escáner", desc: "Permite inspeccionar el bando de un objetivo (1 vez/partida)." },
+        { name: "Sello", desc: "Aporta +6 extra al reparar o bloquear compuertas." },
+        { name: "Sobrecarga", desc: "Potencia +6 el efecto de su acción principal." },
+        { name: "Sigilo", desc: "Reduce en 1 la sospecha ganada al actuar." },
+        { name: "Antídoto", desc: "Evita -6 de pérdida de Oxígeno en la ronda." },
+        { name: "Señuelo", desc: "Desvía +1 sospecha hacia otro jugador." },
+        { name: "Cortafuegos", desc: "Protege -6 de pérdida de Energía en la ronda." },
+        { name: "Carroña", desc: "Gana ventaja si la nave entra en zona crítica." },
+        { name: "Rastreo", desc: "Marca con +1 sospecha al objetivo observado." },
+        { name: "Pulso", desc: "Estabiliza +5 de Casco al cerrar su turno." }
       ];
 
       const CRISES = [
         {
           title: "Fuga en compuerta B",
-          desc: "Presión cayendo en el sector de carga.",
-          aLabel: "Sellar compuerta (-15 Energía, -5 Casco)",
-          aEffect: (s) => { s.energy -= 15; s.hull -= 5; return "Compuerta sellada a costa de energía."; },
-          bLabel: "Ventilar rápido (-20 Oxígeno)",
-          bEffect: (s) => { s.oxygen -= 20; return "Se ventiló el sector; bajó el oxígeno."; }
+          desc: "Presión inestable en el sector de carga. Elige protocolo de contención.",
+          aLabel: "Sellar compuerta (alto coste energético)",
+          aEffect: (s) => { s.energy -= 15; s.hull -= 5; return "Protocolo A: se selló la compuerta B."; },
+          bLabel: "Ventilar rápido (fuerte caída de aire)",
+          bEffect: (s) => { s.oxygen -= 20; return "Protocolo B: se ventiló el sector de carga."; }
         },
         {
           title: "Tormenta de micrometeoritos",
-          desc: "Impactos continuos contra el blindaje.",
-          aLabel: "Escudos al máximo (-20 Energía, -5 Casco)",
-          aEffect: (s) => { s.energy -= 20; s.hull -= 5; return "Escudos absorbieron el impacto."; },
-          bLabel: "Maniobra brusca (-10 Oxígeno, -18 Casco)",
-          bEffect: (s) => { s.oxygen -= 10; s.hull -= 18; return "La nave recibió golpes directos."; }
+          desc: "Impactos continuos contra el casco exterior.",
+          aLabel: "Escudos al máximo (consumo severo)",
+          aEffect: (s) => { s.energy -= 20; s.hull -= 5; return "Protocolo A: escudos sobrecargados."; },
+          bLabel: "Maniobra brusca (daño estructural)",
+          bEffect: (s) => { s.oxygen -= 10; s.hull -= 18; return "Protocolo B: maniobra evasiva con golpes."; }
         },
         {
           title: "Brote en enfermería",
-          desc: "Filtros biológicos saturados.",
-          aLabel: "Purga de aire (-18 Oxígeno, -5 Energía)",
-          aEffect: (s) => { s.oxygen -= 18; s.energy -= 5; return "Filtros purgados."; },
-          bLabel: "Cuarentena manual (-12 Energía, -10 Casco)",
-          bEffect: (s) => { s.energy -= 12; s.hull -= 10; return "Cuarentena forzada activada."; }
+          desc: "Filtros biológicos saturados en el ala médica.",
+          aLabel: "Purga de aire (pérdida de O₂)",
+          aEffect: (s) => { s.oxygen -= 18; s.energy -= 5; return "Protocolo A: purga biológica aplicada."; },
+          bLabel: "Cuarentena manual (daño en casco/energía)",
+          bEffect: (s) => { s.energy -= 12; s.hull -= 10; return "Protocolo B: cuarentena manual activada."; }
         },
         {
           title: "Apagón parcial del reactor",
-          desc: "Oscilación crítica en el núcleo.",
-          aLabel: "Reiniciar núcleo (-12 Casco, -10 Oxígeno)",
-          aEffect: (s) => { s.hull -= 12; s.oxygen -= 10; return "Núcleo reiniciado con daños."; },
-          bLabel: "Derivar batería (-22 Energía)",
-          bEffect: (s) => { s.energy -= 22; return "Reserva energética agotada."; }
+          desc: "Oscilación crítica en la distribución principal.",
+          aLabel: "Reiniciar núcleo (riesgo mixto)",
+          aEffect: (s) => { s.hull -= 12; s.oxygen -= 10; return "Protocolo A: reinicio de núcleo ejecutado."; },
+          bLabel: "Derivar batería (caída de energía)",
+          bEffect: (s) => { s.energy -= 22; return "Protocolo B: batería auxiliar drenada."; }
         }
       ];
 
@@ -176,7 +317,7 @@
 
       function freshSetupState() {
         return {
-          phase: "setup", // setup | deal | crisis | action | vote | gameover
+          phase: "setup",
           namesInput: "Ana, Luis, Sofía, Mateo, Elena, Diego",
           cycle: 1,
           oxygen: 85,
@@ -188,9 +329,10 @@
           dealSingle: false,
           actionIdx: 0,
           actionHidden: true,
-          actionDone: false,
+          privateNotice: "",
+          roundNotes: [],
+          lastRoundSummary: null,
           crisis: null,
-          logs: ["Sistema inicializado. Configura de 4 a 10 jugadores."],
           winner: null
         };
       }
@@ -204,6 +346,13 @@
           const raw = localStorage.getItem(STORAGE_KEY);
           return raw ? JSON.parse(raw) : null;
         } catch (_) { return null; }
+      }
+
+      function resetAllGame() {
+        if (!confirm("¿Seguro que quieres reiniciar toda la partida desde cero?")) return;
+        try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+        state = freshSetupState();
+        render();
       }
 
       function shuffle(arr) {
@@ -221,11 +370,6 @@
         state.hull = Math.max(0, Math.min(100, state.hull));
       }
 
-      function addLog(msg) {
-        state.logs.unshift(`C${state.cycle}: ${msg}`);
-        state.logs = state.logs.slice(0, 30);
-      }
-
       function alivePlayers() {
         return state.players.filter((p) => p.alive);
       }
@@ -234,7 +378,7 @@
         clampStats();
         if (state.oxygen <= 0 || state.energy <= 0 || state.hull <= 0) {
           state.phase = "gameover";
-          state.winner = "Colapso de la nave (Carroñeros oportunistas sobreviven si siguen vivos)";
+          state.winner = "Colapso de la nave. Los Carroñeros vivos reclaman los restos.";
           return true;
         }
         const alive = alivePlayers();
@@ -242,12 +386,12 @@
         const goods = alive.filter((p) => p.side === "good").length;
         if (hostiles === 0) {
           state.phase = "gameover";
-          state.winner = "¡Victoria de la Tripulación! Todas las amenazas fueron neutralizadas.";
+          state.winner = "¡Victoria de la Tripulación! No quedan amenazas hostiles.";
           return true;
         }
         if (hostiles >= goods) {
           state.phase = "gameover";
-          state.winner = "¡Victoria de la facción hostil! Superan o igualan a la Tripulación.";
+          state.winner = "¡Victoria de la facción hostil! Igualan o superan a la Tripulación.";
           return true;
         }
         return false;
@@ -257,17 +401,16 @@
         const raw = state.namesInput.split(",").map((s) => s.trim()).filter(Boolean);
         const list = [...new Set(raw)];
         if (list.length < 4 || list.length > 10) {
-          alert("Usa entre 4 y 10 jugadores sin repetir nombres.");
+          alert("Escribe entre 4 y 10 nombres sin repetir.");
           return;
         }
 
         let pool = shuffle(MAINS).slice(0, list.length);
         const hostileCount = list.length >= 7 ? 2 : 1;
-        let currentHostiles = pool.filter((r) => r.side === "bad").length;
-        if (currentHostiles < hostileCount) {
+        if (pool.filter((r) => r.side === "bad").length < hostileCount) {
           const hostiles = shuffle(MAINS.filter((r) => r.side === "bad"));
-          const nonHostileIdx = pool.findIndex((r) => r.side !== "bad");
-          if (nonHostileIdx !== -1) pool[nonHostileIdx] = hostiles[0];
+          const idx = pool.findIndex((r) => r.side !== "bad");
+          if (idx !== -1) pool[idx] = hostiles[0];
         }
         pool = shuffle(pool);
         const specPool = shuffle(SPECS).slice(0, list.length);
@@ -275,13 +418,12 @@
         state.players = list.map((name, i) => ({
           id: i,
           name,
-          main: pool[i].name,
+          role: pool[i],
           side: pool[i].side,
-          desc: pool[i].desc,
           spec: specPool[i],
           alive: true,
-          usedAbility: false,
-          lastAction: "Sin acción aún",
+          usedOnce: false,
+          usedSpecScan: false,
           suspicion: 0
         }));
 
@@ -292,27 +434,28 @@
         state.dealIdx = 0;
         state.dealHidden = true;
         state.dealSingle = false;
+        state.roundNotes = [];
+        state.lastRoundSummary = null;
+        state.privateNotice = "";
         state.phase = "deal";
         state.winner = null;
-        state.logs = [`Partida iniciada con ${list.length} jugadores. Reparto privado activo.`];
         saveState();
         render();
       }
 
       function startCrisis() {
-        const c = CRISES[Math.floor(Math.random() * CRISES.length)];
-        state.crisis = c;
+        state.crisis = CRISES[Math.floor(Math.random() * CRISES.length)];
+        state.roundNotes = [];
+        state.privateNotice = "";
         state.phase = "crisis";
-        addLog(`Crisis detectada: ${c.title}.`);
         saveState();
         render();
       }
 
       function resolveCrisis(choice) {
-        const c = state.crisis;
-        const note = choice === "a" ? c.aEffect(state) : c.bEffect(state);
+        const note = choice === "a" ? state.crisis.aEffect(state) : state.crisis.bEffect(state);
         clampStats();
-        addLog(note);
+        state.roundNotes.push(note);
         if (checkEndConditions()) {
           saveState();
           render();
@@ -321,7 +464,7 @@
         const firstAlive = state.players.findIndex((p) => p.alive);
         state.actionIdx = firstAlive;
         state.actionHidden = true;
-        state.actionDone = false;
+        state.privateNotice = "";
         state.phase = "action";
         saveState();
         render();
@@ -334,82 +477,145 @@
         return -1;
       }
 
-      function applySecretAction(actor, actionType, targetId) {
+      function applyRoleAction(actor, actionId, targetId, useSpecScan) {
         const target = state.players.find((p) => p.id === Number(targetId));
-        if (actionType === "stabilize") {
-          state.oxygen += 10;
-          state.energy -= 6;
-          actor.lastAction = "Estabilizó soporte vital (+10 O₂, -6 E)";
-          addLog(`${actor.name} realizó una maniobra de soporte vital.`);
-        } else if (actionType === "repair") {
-          const gain = actor.main === "Técnico" || actor.main === "Ingeniero" ? 14 : 9;
-          state.hull += gain;
-          state.energy -= 8;
-          actor.lastAction = `Reparó casco (+${gain} C, -8 E)`;
-          addLog(`Se registró reparación estructural en el casco.`);
-        } else if (actionType === "sabotage") {
-          state.energy -= 12;
-          state.hull -= 10;
-          actor.suspicion += 1;
-          actor.lastAction = "Saboteó sistemas (-12 E, -10 C)";
-          addLog(`¡Alerta! Lecturas anómalas en energía y casco.`);
-        } else if (actionType === "scan" && target) {
-          const sideLabel = target.side === "bad" ? "HOSTIL" : target.side === "neutral" ? "NEUTRAL" : "LEAL";
-          actor.lastAction = `Escaneó a ${target.name}: ${sideLabel}`;
-          addLog(`${actor.name} ejecutó un escaneo discreto.`);
-        } else if (actionType === "accuse" && target) {
-          target.suspicion += 1;
-          actor.lastAction = `Marcó sospecha sobre ${target.name}`;
-          addLog(`Se registró un reporte de sospecha.`);
-        } else {
-          actor.lastAction = "Observó en silencio";
-          addLog(`Un tripulante mantuvo perfil bajo.`);
+        const specName = actor.spec.name;
+        const stealth = specName === "Sigilo" ? 1 : 0;
+        const bonus = specName === "Sobrecarga" ? 6 : 0;
+        const sealBonus = specName === "Sello" ? 6 : 0;
+        const antiO2 = specName === "Antídoto" ? 6 : 0;
+        const antiE = specName === "Cortafuegos" ? 6 : 0;
+        let notice = "";
+
+        if (useSpecScan && target && !actor.usedSpecScan) {
+          actor.usedSpecScan = true;
+          const bando = target.side === "bad" ? "HOSTIL" : target.side === "neutral" ? "NEUTRAL" : "LEAL";
+          notice = `Escáner: ${target.name} es ${bando}.`;
+          state.roundNotes.push("Se activó un escaneo de especialidad.");
         }
+
+        if (actionId === "stabilize") {
+          state.oxygen += 12 + bonus + antiO2;
+          state.energy -= Math.max(0, 6 - antiE);
+          state.roundNotes.push("Soporte vital ajustado.");
+        } else if (actionId === "med_purge") {
+          state.oxygen += 14 + bonus + antiO2;
+          state.energy -= Math.max(0, 5 - antiE);
+          state.roundNotes.push("Protocolo médico aplicado.");
+        } else if (actionId === "med_clear") {
+          actor.usedOnce = true;
+          actor.suspicion = Math.max(0, actor.suspicion - 2);
+          notice = notice || "Registro propio limpiado.";
+          state.roundNotes.push("Se realizó una limpieza de expediente.");
+        } else if (actionId === "tech_repair") {
+          state.hull += 16 + bonus + sealBonus;
+          state.energy -= Math.max(0, 8 - antiE);
+          state.roundNotes.push("Reparación estructural en el casco.");
+        } else if (actionId === "sec_lock") {
+          state.hull += 8 + sealBonus;
+          state.energy -= Math.max(0, 6 - antiE);
+          state.roundNotes.push("Accesos bloqueados por seguridad.");
+        } else if (actionId === "sec_mark" && target) {
+          target.suspicion += 2;
+          state.roundNotes.push("Interrogatorio registrado en un sector.");
+        } else if (actionId === "eng_power") {
+          state.energy += 14 + bonus;
+          state.hull -= Math.max(0, 5 - antiO2);
+          state.roundNotes.push("Reactor rebalanceado.");
+        } else if (actionId === "pilot_course") {
+          state.oxygen += 10 + antiO2;
+          state.hull += 6 + bonus;
+          state.energy -= Math.max(0, 9 - antiE);
+          state.roundNotes.push("Corrección de rumbo completada.");
+        } else if (actionId === "sab_reactor") {
+          state.energy -= 14 + bonus;
+          state.hull -= 8;
+          actor.suspicion += Math.max(0, 1 - stealth);
+          state.roundNotes.push("Cortocircuito detectado en el reactor.");
+        } else if (actionId === "para_vent") {
+          state.oxygen -= 16 + bonus;
+          state.hull -= 6;
+          actor.suspicion += Math.max(0, 1 - stealth);
+          state.roundNotes.push("Alteración biológica en ductos.");
+        } else if (actionId === "scan" && target) {
+          const bando = target.side === "bad" ? "HOSTIL" : target.side === "neutral" ? "NEUTRAL" : "LEAL";
+          notice = `Expediente interceptado: ${target.name} es ${bando}.`;
+          state.roundNotes.push("Se interceptó un registro de tripulante.");
+        } else if (actionId === "sab_frame" && target) {
+          target.suspicion += 2;
+          const decoy = alivePlayers().find((x) => x.id !== actor.id && x.id !== target.id);
+          if (specName === "Señuelo" && decoy) decoy.suspicion += 1;
+          actor.suspicion += Math.max(0, 1 - stealth);
+          state.roundNotes.push("Hubo manipulación de sospechas.");
+        } else if (actionId === "fake_aid") {
+          state.oxygen += 4;
+          state.energy -= 6;
+          state.roundNotes.push("Mantenimiento reportado en bitácora.");
+        } else if (actionId === "scav_loot" && target) {
+          state.oxygen -= 10;
+          state.energy -= 8;
+          target.suspicion += 1;
+          state.roundNotes.push("Faltante detectado en el pañol.");
+        } else if (actionId === "accuse" && target) {
+          target.suspicion += actor.role.name === "Tripulación" ? 2 : 1;
+          state.roundNotes.push("Se elevó una sospecha formal.");
+        } else {
+          state.roundNotes.push("Un tripulante mantuvo perfil bajo.");
+        }
+
+        if (specName === "Pulso") state.hull += 5;
+        if (specName === "Rastreo" && target) target.suspicion += 1;
         clampStats();
+        return notice;
+      }
+
+      function closeRoundSummary(expulsionText) {
+        clampStats();
+        state.lastRoundSummary = {
+          cycle: state.cycle,
+          oxygen: state.oxygen,
+          energy: state.energy,
+          hull: state.hull,
+          expulsionText,
+          notes: state.roundNotes.slice()
+        };
+        if (checkEndConditions()) {
+          saveState();
+          render();
+          return;
+        }
+        state.phase = "summary";
+        saveState();
+        render();
       }
 
       function ejectPlayer(id) {
         const p = state.players.find((x) => x.id === Number(id));
         if (!p || !p.alive) return;
         p.alive = false;
-        addLog(`Compuerta: ${p.name} fue expulsado (${p.main} / ${p.spec}).`);
-        if (checkEndConditions()) {
-          saveState();
-          render();
-          return;
-        }
-        state.cycle += 1;
-        state.players.forEach((pl) => { pl.lastAction = "Pendiente en ciclo"; });
-        startCrisis();
+        closeRoundSummary(`${p.name} fue expulsado (${p.role.name} / ${p.spec.name}).`);
       }
 
-      function renderStats() {
-        const barClass = (v) => (v <= 25 ? "crit" : v <= 50 ? "warn" : "");
+      function renderStats(o, e, h) {
+        const cls = (v) => (v <= 25 ? "crit" : v <= 50 ? "warn" : "");
         return `
           <div class="stats">
             <div class="stat">
               <div class="stat-label">Oxígeno</div>
-              <div class="stat-val">${state.oxygen}%</div>
-              <div class="bar ${barClass(state.oxygen)}"><i style="width:${state.oxygen}%"></i></div>
+              <div class="stat-val">${o}%</div>
+              <div class="bar ${cls(o)}"><i style="width:${o}%"></i></div>
             </div>
             <div class="stat">
               <div class="stat-label">Energía</div>
-              <div class="stat-val">${state.energy}%</div>
-              <div class="bar ${barClass(state.energy)}"><i style="width:${state.energy}%"></i></div>
+              <div class="stat-val">${e}%</div>
+              <div class="bar ${cls(e)}"><i style="width:${e}%"></i></div>
             </div>
             <div class="stat">
               <div class="stat-label">Casco</div>
-              <div class="stat-val">${state.hull}%</div>
-              <div class="bar ${barClass(state.hull)}"><i style="width:${state.hull}%"></i></div>
+              <div class="stat-val">${h}%</div>
+              <div class="bar ${cls(h)}"><i style="width:${h}%"></i></div>
             </div>
           </div>
-        `;
-      }
-
-      function renderLog() {
-        return `
-          <h2>Registro de bitácora</h2>
-          <div class="log">${state.logs.map((l) => `<div>${escapeHtml(l)}</div>`).join("")}</div>
         `;
       }
 
@@ -424,11 +630,10 @@
 
         if (state.phase === "setup") {
           app.innerHTML = `
-            <p>Escribe 4 a 10 nombres separados por coma. Reparto único, crisis, acciones secretas y votación en un solo celular.</p>
+            <p>Escribe 4 a 10 nombres separados por coma. Durante la ronda los recursos están ocultos; se revelan al final de cada ronda.</p>
             <input id="namesInput" value="${escapeHtml(state.namesInput)}" />
-            <button id="btnDeal" type="button">Iniciar partida y repartir roles</button>
+            <button id="btnDeal" type="button">Repartir roles y empezar</button>
             ${state.players.length ? `<button id="btnResume" class="secondary" type="button">Reanudar partida guardada</button>` : ""}
-            ${renderLog()}
           `;
           document.getElementById("namesInput").addEventListener("input", (e) => {
             state.namesInput = e.target.value;
@@ -436,34 +641,37 @@
           });
           document.getElementById("btnDeal").addEventListener("click", dealRoles);
           const btnResume = document.getElementById("btnResume");
-          if (btnResume) btnResume.addEventListener("click", () => { state.phase = "crisis"; render(); });
+          if (btnResume) btnResume.addEventListener("click", () => { startCrisis(); });
           return;
         }
 
         if (state.phase === "deal") {
           const p = state.players[state.dealIdx];
           app.innerHTML = `
-            <p class="small">Fase de reparto · Ciclo ${state.cycle}</p>
+            <p class="small">Reparto secreto · Ronda ${state.cycle}</p>
             <div class="panel ${state.dealHidden ? "locked" : ""}">
               <strong>Turno de ${escapeHtml(p.name)} (${state.dealIdx + 1}/${state.players.length})</strong>
               ${
                 state.dealHidden
-                  ? "<p>Pasa el celular en privado y toca para ver tu rol.</p>"
+                  ? "<p>Pasa el celular en privado y toca para ver tu identidad.</p>"
                   : `<div class="pills">
-                       <span class="pill">Rol: <b>${escapeHtml(p.main)}</b></span>
-                       <span class="pill">Especialidad: <b>${escapeHtml(p.spec)}</b></span>
+                       <span class="pill">Rol: <b>${escapeHtml(p.role.name)}</b></span>
+                       <span class="pill">Especialidad: <b>${escapeHtml(p.spec.name)}</b></span>
                        <span class="pill">Bando: <b>${p.side === "bad" ? "Hostil" : p.side === "neutral" ? "Neutral" : "Leal"}</b></span>
                      </div>
-                     <p>${escapeHtml(p.desc)}</p>`
+                     <div class="dossier">
+                       <div><b>Cualidad del rol:</b> ${escapeHtml(p.role.trait)}</div>
+                       <div><b>Habilidad:</b> ${escapeHtml(p.role.skill)}</div>
+                       <div><b>Especialidad:</b> ${escapeHtml(p.spec.desc)}</div>
+                     </div>`
               }
             </div>
             <button id="btnDealToggle" type="button">${
-              state.dealHidden ? "Mostrar mi rol" : state.dealSingle ? "Ocultar y volver a crisis" : "Ocultar y siguiente"
+              state.dealHidden ? "Mostrar mi rol" : state.dealSingle ? "Ocultar y volver a la ronda" : "Ocultar y siguiente"
             }</button>
             <div class="pills">
               ${state.players.map((pl, i) => `<button type="button" class="secondary small-btn" data-reopen="${i}">Revisar ${escapeHtml(pl.name)}</button>`).join("")}
             </div>
-            <button id="btnReset" class="secondary" type="button">Reiniciar configuración</button>
           `;
           document.getElementById("btnDealToggle").addEventListener("click", () => {
             if (state.dealHidden) {
@@ -492,26 +700,19 @@
               render();
             });
           });
-          document.getElementById("btnReset").addEventListener("click", () => {
-            state = freshSetupState();
-            saveState();
-            render();
-          });
           return;
         }
 
         if (state.phase === "crisis") {
           const c = state.crisis;
           app.innerHTML = `
-            <p class="small">Ciclo ${state.cycle} · Crisis orbital</p>
-            ${renderStats()}
+            <p class="small">Ronda ${state.cycle} · Crisis (estado de la nave oculto hasta el final)</p>
             <div class="panel alert">
               <strong>${escapeHtml(c.title)}</strong>
               <p>${escapeHtml(c.desc)}</p>
             </div>
             <button id="btnCrisisA" type="button">${escapeHtml(c.aLabel)}</button>
             <button id="btnCrisisB" class="secondary" type="button">${escapeHtml(c.bLabel)}</button>
-            ${renderLog()}
           `;
           document.getElementById("btnCrisisA").addEventListener("click", () => resolveCrisis("a"));
           document.getElementById("btnCrisisB").addEventListener("click", () => resolveCrisis("b"));
@@ -521,41 +722,53 @@
         if (state.phase === "action") {
           const p = state.players[state.actionIdx];
           const targets = alivePlayers().filter((x) => x.id !== p.id);
+          const availableActions = p.role.actions.filter((a) => !(a.once && p.usedOnce));
+
           app.innerHTML = `
-            <p class="small">Ciclo ${state.cycle} · Acciones secretas</p>
-            ${renderStats()}
+            <p class="small">Ronda ${state.cycle} · Acciones privadas (${state.actionIdx + 1}/${state.players.length})</p>
             <div class="panel ${state.actionHidden ? "locked" : "info"}">
-              <strong>Turno secreto de ${escapeHtml(p.name)}</strong>
+              <strong>Turno de ${escapeHtml(p.name)}</strong>
+              ${
+                state.privateNotice
+                  ? `<div class="action-card"><b>Aviso privado:</b> ${escapeHtml(state.privateNotice)}</div>`
+                  : ""
+              }
               ${
                 state.actionHidden
-                  ? "<p>Pasa el celular a " + escapeHtml(p.name) + " para ejecutar su acción.</p>"
+                  ? "<p>Pasa el celular a " + escapeHtml(p.name) + " para ver su rol y elegir acción.</p>"
                   : `<div class="pills">
-                       <span class="pill">Rol: <b>${escapeHtml(p.main)}</b></span>
-                       <span class="pill">Esp.: <b>${escapeHtml(p.spec)}</b></span>
+                       <span class="pill">Rol: <b>${escapeHtml(p.role.name)}</b></span>
+                       <span class="pill">Esp.: <b>${escapeHtml(p.spec.name)}</b></span>
                      </div>
-                     <p class="small">Última nota: ${escapeHtml(p.lastAction)}</p>
-                     <label class="small">Acción</label>
-                     <select id="actType">
-                       <option value="stabilize">Estabilizar soporte vital (+10 O₂, -6 E)</option>
-                       <option value="repair">Reparar casco (+E/C, -8 E)</option>
-                       <option value="sabotage">Sabotear sistemas (-12 E, -10 C, +sospecha)</option>
-                       <option value="scan">Escanear objetivo (lee bando)</option>
-                       <option value="accuse">Marcar sospecha en objetivo</option>
-                       <option value="wait">Mantener perfil bajo</option>
+                     <div class="dossier">
+                       <div><b>Rol:</b> ${escapeHtml(p.role.skill)}</div>
+                       <div><b>Especialidad:</b> ${escapeHtml(p.spec.desc)}</div>
+                     </div>
+                     <label class="small">Acción de tu rol</label>
+                     <select id="actId">
+                       ${availableActions.map((a) => `<option value="${a.id}">${escapeHtml(a.label)}</option>`).join("")}
                      </select>
                      <label class="small">Objetivo (si aplica)</label>
                      <select id="actTarget">
                        ${targets.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join("")}
-                     </select>`
+                     </select>
+                     ${
+                       p.spec.name === "Escáner" && !p.usedSpecScan
+                         ? `<label class="small" style="display:block;margin-top:8px;">
+                              <input type="checkbox" id="chkScan" style="width:auto;margin-right:6px;" />
+                              Usar Escáner de especialidad sobre el objetivo (1 uso/partida)
+                            </label>`
+                         : ""
+                     }`
               }
             </div>
             ${
               state.actionHidden
-                ? `<button id="btnOpenAct" type="button">Abrir mi turno secreto</button>`
+                ? `<button id="btnOpenAct" type="button">Ver mi rol y actuar</button>`
                 : `<button id="btnConfirmAct" type="button">Confirmar acción y ocultar</button>`
             }
-            ${renderLog()}
           `;
+
           const btnOpen = document.getElementById("btnOpenAct");
           if (btnOpen) {
             btnOpen.addEventListener("click", () => {
@@ -564,14 +777,22 @@
               render();
             });
           }
+
           const btnConfirm = document.getElementById("btnConfirmAct");
           if (btnConfirm) {
             btnConfirm.addEventListener("click", () => {
-              const type = document.getElementById("actType").value;
+              const actId = document.getElementById("actId").value;
               const targetId = document.getElementById("actTarget")?.value;
-              applySecretAction(p, type, targetId);
+              const useScan = Boolean(document.getElementById("chkScan")?.checked);
+              const notice = applyRoleAction(p, actId, targetId, useScan);
               const next = nextAliveIdx(state.actionIdx);
-              if (next === -1) {
+
+              if (notice) {
+                state.privateNotice = notice;
+                state.actionHidden = true;
+                state.pendingNextIdx = next;
+                state.phase = "notice";
+              } else if (next === -1) {
                 state.phase = "vote";
               } else {
                 state.actionIdx = next;
@@ -584,13 +805,34 @@
           return;
         }
 
-        if (state.phase === "vote") {
-          const alive = alivePlayers();
+        if (state.phase === "notice") {
           app.innerHTML = `
-            <p class="small">Ciclo ${state.cycle} · Debate y compuerta</p>
-            ${renderStats()}
+            <p class="small">Información privada</p>
+            <div class="panel info">
+              <strong>Resultado secreto</strong>
+              <p>${escapeHtml(state.privateNotice)}</p>
+            </div>
+            <button id="btnContinueNotice" type="button">Ocultar y pasar el celular</button>
+          `;
+          document.getElementById("btnContinueNotice").addEventListener("click", () => {
+            state.privateNotice = "";
+            if (state.pendingNextIdx === -1) {
+              state.phase = "vote";
+            } else {
+              state.actionIdx = state.pendingNextIdx;
+              state.actionHidden = true;
+            }
+            saveState();
+            render();
+          });
+          return;
+        }
+
+        if (state.phase === "vote") {
+          app.innerHTML = `
+            <p class="small">Ronda ${state.cycle} · Debate y expulsión</p>
             <div class="panel">
-              <strong>Tripulación activa</strong>
+              <strong>Marcas acumuladas en la mesa</strong>
               ${state.players.map((pl) => `
                 <div style="margin-top:8px;">
                   <span class="${pl.alive ? "tag-alive" : "tag-dead"}">${pl.alive ? "ACTIVO" : "FUERA"}</span>
@@ -599,14 +841,29 @@
                 </div>
               `).join("")}
             </div>
-            <button id="btnSkipVote" class="secondary" type="button">No expulsar a nadie (siguiente ciclo)</button>
-            ${renderLog()}
+            <button id="btnSkipVote" class="secondary" type="button">No expulsar y cerrar ronda</button>
           `;
           app.querySelectorAll("[data-eject]").forEach((b) => {
             b.addEventListener("click", () => ejectPlayer(b.dataset.eject));
           });
           document.getElementById("btnSkipVote").addEventListener("click", () => {
-            addLog("Votación sin expulsión.");
+            closeRoundSummary("Nadie fue expulsado en esta ronda.");
+          });
+          return;
+        }
+
+        if (state.phase === "summary") {
+          const s = state.lastRoundSummary;
+          app.innerHTML = `
+            <p class="small">Fin de la ronda ${s.cycle} · Reporte de la nave</p>
+            ${renderStats(s.oxygen, s.energy, s.hull)}
+            <div class="summary-box">
+              <div><b>Resolución:</b> ${escapeHtml(s.expulsionText)}</div>
+              ${s.notes.map((n) => `<div>${escapeHtml(n)}</div>`).join("")}
+            </div>
+            <button id="btnNextCycle" type="button">Iniciar ronda ${s.cycle + 1}</button>
+          `;
+          document.getElementById("btnNextCycle").addEventListener("click", () => {
             state.cycle += 1;
             startCrisis();
           });
@@ -619,29 +876,20 @@
               <strong>Fin de la partida</strong>
               <p>${escapeHtml(state.winner || "")}</p>
             </div>
-            ${renderStats()}
-            <h2>Roles revelados</h2>
-            <div class="panel">
+            ${renderStats(state.oxygen, state.energy, state.hull)}
+            <h2>Identidades reveladas</h2>
+            <div class="summary-box">
               ${state.players.map((pl) => `
-                <div style="padding:4px 0;">
-                  <b>${escapeHtml(pl.name)}</b>: ${escapeHtml(pl.main)} + ${escapeHtml(pl.spec)}
-                  (${pl.alive ? "Vivo" : "Expulsado"})
-                </div>
+                <div><b>${escapeHtml(pl.name)}</b>: ${escapeHtml(pl.role.name)} + ${escapeHtml(pl.spec.name)} (${pl.alive ? "Vivo" : "Expulsado"})</div>
               `).join("")}
             </div>
             <button id="btnPlayAgain" type="button">Nueva partida (mismos nombres)</button>
-            <button id="btnEditNames" class="secondary" type="button">Cambiar jugadores</button>
-            ${renderLog()}
           `;
           document.getElementById("btnPlayAgain").addEventListener("click", dealRoles);
-          document.getElementById("btnEditNames").addEventListener("click", () => {
-            state.phase = "setup";
-            saveState();
-            render();
-          });
         }
       }
 
+      document.getElementById("btnGlobalReset").addEventListener("click", resetAllGame);
       render();
     })();
   </script>
