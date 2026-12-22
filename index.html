@@ -3,96 +3,646 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f17" />
   <title>Protocolo en la Cuarentena</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: system-ui, sans-serif; background: #0b0f17; color: #e6edf3; margin: 0; padding: 16px; min-height: 100dvh; }
-    .card { max-width: 480px; margin: 0 auto; background: #131b29; border: 1px solid #26344d; border-radius: 16px; padding: 20px; }
-    h1 { margin: 0 0 8px; font-size: 1.35rem; }
-    p { color: #9fb0c7; line-height: 1.45; }
-    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #26344d; background: #0b0f17; color: #fff; font-size: 1rem; margin-top: 8px; }
-    button { width: 100%; margin-top: 12px; padding: 14px 16px; border: 0; border-radius: 12px; background: #2f81f7; color: #fff; font-weight: 700; font-size: 1rem; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0b0f17;
+      color: #e6edf3;
+      margin: 0;
+      padding: 14px;
+      min-height: 100dvh;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .card {
+      max-width: 540px;
+      margin: 0 auto;
+      background: #131b29;
+      border: 1px solid #26344d;
+      border-radius: 16px;
+      padding: 18px;
+    }
+    h1 { margin: 0 0 4px; font-size: 1.35rem; }
+    h2 { margin: 14px 0 6px; font-size: 1.05rem; }
+    p { color: #9fb0c7; line-height: 1.45; margin: 6px 0; font-size: 0.95rem; }
+    .small { font-size: 0.85rem; color: #8da2bd; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .stat {
+      background: #0b0f17;
+      border: 1px solid #26344d;
+      border-radius: 12px;
+      padding: 10px;
+    }
+    .stat-label { font-size: 0.78rem; color: #9fb0c7; }
+    .stat-val { font-size: 1.1rem; font-weight: 700; margin-top: 2px; }
+    .bar { height: 6px; background: #1d293d; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar > i { display: block; height: 100%; background: #3fb950; transition: width 0.25s; }
+    .bar.warn > i { background: #d29922; }
+    .bar.crit > i { background: #f85149; }
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid #26344d;
+      background: #0b0f17;
+      color: #fff;
+      font-size: 0.98rem;
+      margin-top: 6px;
+    }
+    button {
+      background: #2f81f7;
+      color: #fff;
+      border: 0;
+      border-radius: 12px;
+      padding: 13px 14px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      cursor: pointer;
+      width: 100%;
+      margin-top: 10px;
+    }
     button.secondary { background: #1f2b3d; border: 1px solid #334663; }
-    .box { background: #0b0f17; border-left: 4px solid #d29922; border-radius: 12px; padding: 16px; margin-top: 14px; }
-    .box.open { border-left-color: #3fb950; }
-    .pill { display: inline-block; margin: 8px 6px 0 0; padding: 8px 12px; border-radius: 999px; background: #131b29; border: 1px solid #26344d; }
-    .hidden { display: none; }
+    button.danger { background: #8e2430; }
+    button.small-btn { width: auto; padding: 8px 12px; font-size: 0.88rem; margin: 4px 4px 0 0; display: inline-block; }
+    button:active { transform: scale(0.98); }
+    .panel {
+      background: #0b0f17;
+      border: 1px solid #26344d;
+      border-left: 4px solid #3fb950;
+      border-radius: 12px;
+      padding: 14px;
+      margin-top: 12px;
+    }
+    .panel.locked { border-left-color: #d29922; }
+    .panel.alert { border-left-color: #f85149; }
+    .panel.info { border-left-color: #2f81f7; }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .pill {
+      background: #131b29;
+      border: 1px solid #26344d;
+      padding: 6px 10px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+    }
+    .log {
+      max-height: 150px;
+      overflow-y: auto;
+      background: #0b0f17;
+      border: 1px solid #26344d;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-top: 10px;
+      font-size: 0.86rem;
+    }
+    .log div { padding: 4px 0; border-bottom: 1px solid #182233; color: #b7c6d9; }
+    .log div:last-child { border-bottom: 0; }
+    .row-flex { display: flex; gap: 8px; flex-wrap: wrap; }
+    .row-flex > button { flex: 1 1 140px; }
+    .tag-alive { color: #3fb950; font-weight: 700; }
+    .tag-dead { color: #f85149; font-weight: 700; }
   </style>
 </head>
 <body>
   <div class="card">
     <h1>Protocolo en la Cuarentena</h1>
-    <div id="setup">
-      <p>Escribe 4 a 10 nombres separados por coma.</p>
-      <input id="names" value="Ana, Luis, Sofía, Mateo, Elena, Diego" />
-      <button id="btnDeal" type="button">Repartir doble rol</button>
-      <p id="msg"></p>
-    </div>
-    <div id="game"></div>
+    <div id="app"></div>
   </div>
+
   <script>
     (function () {
-      const mains = ["Tripulación", "Médico", "Técnico", "Seguridad", "Ingeniero", "Piloto", "Saboteador", "Parásito", "Espía", "Carroñero"];
-      const specs = ["Escáner", "Sello", "Sobrecarga", "Sigilo", "Antídoto", "Señuelo", "Cortafuegos", "Carroña", "Rastreo", "Pulso"];
-      let players = [], idx = 0, hidden = true, done = false;
+      const STORAGE_KEY = "protocolo_cuarentena_v2";
 
-      const shuffle = (a) => {
-        const c = a.slice();
-        for (let i = c.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [c[i], c[j]] = [c[j], c[i]];
+      const MAINS = [
+        { name: "Tripulación", side: "good", desc: "Mantén la nave estable y detecta sabotajes." },
+        { name: "Médico", side: "good", desc: "Puede estabilizar contagios o proteger un tripulante." },
+        { name: "Técnico", side: "good", desc: "Repara sistemas con mayor eficiencia." },
+        { name: "Seguridad", side: "good", desc: "Vigila accesos y reduce el riesgo de asalto." },
+        { name: "Ingeniero", side: "good", desc: "Optimiza energía y sellos estructurales." },
+        { name: "Piloto", side: "good", desc: "Evita desvíos letales en crisis orbitales." },
+        { name: "Saboteador", side: "bad", desc: "Daña recursos sin delatarse en la votación." },
+        { name: "Parásito", side: "bad", desc: "Corrompe el casco y el oxígeno en silencio." },
+        { name: "Espía", side: "bad", desc: "Siembra desconfianza y altera registros." },
+        { name: "Carroñero", side: "neutral", desc: "Sobrevive al colapso; gana si queda en el top final o la nave cae con él vivo." }
+      ];
+
+      const SPECS = [
+        "Escáner", "Sello", "Sobrecarga", "Sigilo", "Antídoto",
+        "Señuelo", "Cortafuegos", "Carroña", "Rastreo", "Pulso"
+      ];
+
+      const CRISES = [
+        {
+          title: "Fuga en compuerta B",
+          desc: "Presión cayendo en el sector de carga.",
+          aLabel: "Sellar compuerta (-15 Energía, -5 Casco)",
+          aEffect: (s) => { s.energy -= 15; s.hull -= 5; return "Compuerta sellada a costa de energía."; },
+          bLabel: "Ventilar rápido (-20 Oxígeno)",
+          bEffect: (s) => { s.oxygen -= 20; return "Se ventiló el sector; bajó el oxígeno."; }
+        },
+        {
+          title: "Tormenta de micrometeoritos",
+          desc: "Impactos continuos contra el blindaje.",
+          aLabel: "Escudos al máximo (-20 Energía, -5 Casco)",
+          aEffect: (s) => { s.energy -= 20; s.hull -= 5; return "Escudos absorbieron el impacto."; },
+          bLabel: "Maniobra brusca (-10 Oxígeno, -18 Casco)",
+          bEffect: (s) => { s.oxygen -= 10; s.hull -= 18; return "La nave recibió golpes directos."; }
+        },
+        {
+          title: "Brote en enfermería",
+          desc: "Filtros biológicos saturados.",
+          aLabel: "Purga de aire (-18 Oxígeno, -5 Energía)",
+          aEffect: (s) => { s.oxygen -= 18; s.energy -= 5; return "Filtros purgados."; },
+          bLabel: "Cuarentena manual (-12 Energía, -10 Casco)",
+          bEffect: (s) => { s.energy -= 12; s.hull -= 10; return "Cuarentena forzada activada."; }
+        },
+        {
+          title: "Apagón parcial del reactor",
+          desc: "Oscilación crítica en el núcleo.",
+          aLabel: "Reiniciar núcleo (-12 Casco, -10 Oxígeno)",
+          aEffect: (s) => { s.hull -= 12; s.oxygen -= 10; return "Núcleo reiniciado con daños."; },
+          bLabel: "Derivar batería (-22 Energía)",
+          bEffect: (s) => { s.energy -= 22; return "Reserva energética agotada."; }
         }
-        return c;
-      };
+      ];
 
-      function startGame() {
-        const input = document.getElementById("names");
-        const msg = document.getElementById("msg");
-        const list = [...new Set(input.value.split(",").map(s => s.trim()).filter(Boolean))];
+      let state = loadState() || freshSetupState();
+
+      function freshSetupState() {
+        return {
+          phase: "setup", // setup | deal | crisis | action | vote | gameover
+          namesInput: "Ana, Luis, Sofía, Mateo, Elena, Diego",
+          cycle: 1,
+          oxygen: 85,
+          energy: 85,
+          hull: 85,
+          players: [],
+          dealIdx: 0,
+          dealHidden: true,
+          dealSingle: false,
+          actionIdx: 0,
+          actionHidden: true,
+          actionDone: false,
+          crisis: null,
+          logs: ["Sistema inicializado. Configura de 4 a 10 jugadores."],
+          winner: null
+        };
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch (_) { return null; }
+      }
+
+      function shuffle(arr) {
+        const a = arr.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [a[i], a[j]] = [a[j], a[i]];
+        }
+        return a;
+      }
+
+      function clampStats() {
+        state.oxygen = Math.max(0, Math.min(100, state.oxygen));
+        state.energy = Math.max(0, Math.min(100, state.energy));
+        state.hull = Math.max(0, Math.min(100, state.hull));
+      }
+
+      function addLog(msg) {
+        state.logs.unshift(`C${state.cycle}: ${msg}`);
+        state.logs = state.logs.slice(0, 30);
+      }
+
+      function alivePlayers() {
+        return state.players.filter((p) => p.alive);
+      }
+
+      function checkEndConditions() {
+        clampStats();
+        if (state.oxygen <= 0 || state.energy <= 0 || state.hull <= 0) {
+          state.phase = "gameover";
+          state.winner = "Colapso de la nave (Carroñeros oportunistas sobreviven si siguen vivos)";
+          return true;
+        }
+        const alive = alivePlayers();
+        const hostiles = alive.filter((p) => p.side === "bad").length;
+        const goods = alive.filter((p) => p.side === "good").length;
+        if (hostiles === 0) {
+          state.phase = "gameover";
+          state.winner = "¡Victoria de la Tripulación! Todas las amenazas fueron neutralizadas.";
+          return true;
+        }
+        if (hostiles >= goods) {
+          state.phase = "gameover";
+          state.winner = "¡Victoria de la facción hostil! Superan o igualan a la Tripulación.";
+          return true;
+        }
+        return false;
+      }
+
+      function dealRoles() {
+        const raw = state.namesInput.split(",").map((s) => s.trim()).filter(Boolean);
+        const list = [...new Set(raw)];
         if (list.length < 4 || list.length > 10) {
-          msg.textContent = "Necesitas entre 4 y 10 nombres sin repetir.";
+          alert("Usa entre 4 y 10 jugadores sin repetir nombres.");
           return;
         }
-        msg.textContent = "";
-        const mPool = shuffle(mains).slice(0, list.length);
-        const sPool = shuffle(specs).slice(0, list.length);
-        players = list.map((name, i) => ({ name, main: mPool[i], spec: sPool[i] }));
-        idx = 0; hidden = true; done = false;
-        document.getElementById("setup").classList.add("hidden");
+
+        let pool = shuffle(MAINS).slice(0, list.length);
+        const hostileCount = list.length >= 7 ? 2 : 1;
+        let currentHostiles = pool.filter((r) => r.side === "bad").length;
+        if (currentHostiles < hostileCount) {
+          const hostiles = shuffle(MAINS.filter((r) => r.side === "bad"));
+          const nonHostileIdx = pool.findIndex((r) => r.side !== "bad");
+          if (nonHostileIdx !== -1) pool[nonHostileIdx] = hostiles[0];
+        }
+        pool = shuffle(pool);
+        const specPool = shuffle(SPECS).slice(0, list.length);
+
+        state.players = list.map((name, i) => ({
+          id: i,
+          name,
+          main: pool[i].name,
+          side: pool[i].side,
+          desc: pool[i].desc,
+          spec: specPool[i],
+          alive: true,
+          usedAbility: false,
+          lastAction: "Sin acción aún",
+          suspicion: 0
+        }));
+
+        state.cycle = 1;
+        state.oxygen = 85;
+        state.energy = 85;
+        state.hull = 85;
+        state.dealIdx = 0;
+        state.dealHidden = true;
+        state.dealSingle = false;
+        state.phase = "deal";
+        state.winner = null;
+        state.logs = [`Partida iniciada con ${list.length} jugadores. Reparto privado activo.`];
+        saveState();
         render();
       }
 
+      function startCrisis() {
+        const c = CRISES[Math.floor(Math.random() * CRISES.length)];
+        state.crisis = c;
+        state.phase = "crisis";
+        addLog(`Crisis detectada: ${c.title}.`);
+        saveState();
+        render();
+      }
+
+      function resolveCrisis(choice) {
+        const c = state.crisis;
+        const note = choice === "a" ? c.aEffect(state) : c.bEffect(state);
+        clampStats();
+        addLog(note);
+        if (checkEndConditions()) {
+          saveState();
+          render();
+          return;
+        }
+        const firstAlive = state.players.findIndex((p) => p.alive);
+        state.actionIdx = firstAlive;
+        state.actionHidden = true;
+        state.actionDone = false;
+        state.phase = "action";
+        saveState();
+        render();
+      }
+
+      function nextAliveIdx(fromIdx) {
+        for (let i = fromIdx + 1; i < state.players.length; i++) {
+          if (state.players[i].alive) return i;
+        }
+        return -1;
+      }
+
+      function applySecretAction(actor, actionType, targetId) {
+        const target = state.players.find((p) => p.id === Number(targetId));
+        if (actionType === "stabilize") {
+          state.oxygen += 10;
+          state.energy -= 6;
+          actor.lastAction = "Estabilizó soporte vital (+10 O₂, -6 E)";
+          addLog(`${actor.name} realizó una maniobra de soporte vital.`);
+        } else if (actionType === "repair") {
+          const gain = actor.main === "Técnico" || actor.main === "Ingeniero" ? 14 : 9;
+          state.hull += gain;
+          state.energy -= 8;
+          actor.lastAction = `Reparó casco (+${gain} C, -8 E)`;
+          addLog(`Se registró reparación estructural en el casco.`);
+        } else if (actionType === "sabotage") {
+          state.energy -= 12;
+          state.hull -= 10;
+          actor.suspicion += 1;
+          actor.lastAction = "Saboteó sistemas (-12 E, -10 C)";
+          addLog(`¡Alerta! Lecturas anómalas en energía y casco.`);
+        } else if (actionType === "scan" && target) {
+          const sideLabel = target.side === "bad" ? "HOSTIL" : target.side === "neutral" ? "NEUTRAL" : "LEAL";
+          actor.lastAction = `Escaneó a ${target.name}: ${sideLabel}`;
+          addLog(`${actor.name} ejecutó un escaneo discreto.`);
+        } else if (actionType === "accuse" && target) {
+          target.suspicion += 1;
+          actor.lastAction = `Marcó sospecha sobre ${target.name}`;
+          addLog(`Se registró un reporte de sospecha.`);
+        } else {
+          actor.lastAction = "Observó en silencio";
+          addLog(`Un tripulante mantuvo perfil bajo.`);
+        }
+        clampStats();
+      }
+
+      function ejectPlayer(id) {
+        const p = state.players.find((x) => x.id === Number(id));
+        if (!p || !p.alive) return;
+        p.alive = false;
+        addLog(`Compuerta: ${p.name} fue expulsado (${p.main} / ${p.spec}).`);
+        if (checkEndConditions()) {
+          saveState();
+          render();
+          return;
+        }
+        state.cycle += 1;
+        state.players.forEach((pl) => { pl.lastAction = "Pendiente en ciclo"; });
+        startCrisis();
+      }
+
+      function renderStats() {
+        const barClass = (v) => (v <= 25 ? "crit" : v <= 50 ? "warn" : "");
+        return `
+          <div class="stats">
+            <div class="stat">
+              <div class="stat-label">Oxígeno</div>
+              <div class="stat-val">${state.oxygen}%</div>
+              <div class="bar ${barClass(state.oxygen)}"><i style="width:${state.oxygen}%"></i></div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Energía</div>
+              <div class="stat-val">${state.energy}%</div>
+              <div class="bar ${barClass(state.energy)}"><i style="width:${state.energy}%"></i></div>
+            </div>
+            <div class="stat">
+              <div class="stat-label">Casco</div>
+              <div class="stat-val">${state.hull}%</div>
+              <div class="bar ${barClass(state.hull)}"><i style="width:${state.hull}%"></i></div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderLog() {
+        return `
+          <h2>Registro de bitácora</h2>
+          <div class="log">${state.logs.map((l) => `<div>${escapeHtml(l)}</div>`).join("")}</div>
+        `;
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (m) => ({
+          "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        }[m]));
+      }
+
       function render() {
-        const game = document.getElementById("game");
-        if (done) {
-          game.innerHTML =
-            '<div class="box open"><strong>Todos vieron su rol</strong><p>Toca un nombre para revisar solo ese turno.</p>' +
-            players.map((p, i) => `<button type="button" class="secondary" data-reopen="${i}">${p.name}</button>`).join("") +
-            '</div><button type="button" id="btnAgain">Volver a repartir</button>';
-          game.querySelectorAll("[data-reopen]").forEach(b => b.addEventListener("click", () => {
-            idx = Number(b.dataset.reopen); hidden = false; done = false; render();
-          }));
-          document.getElementById("btnAgain").addEventListener("click", () => {
-            document.getElementById("setup").classList.remove("hidden");
-            game.innerHTML = "";
+        const app = document.getElementById("app");
+
+        if (state.phase === "setup") {
+          app.innerHTML = `
+            <p>Escribe 4 a 10 nombres separados por coma. Reparto único, crisis, acciones secretas y votación en un solo celular.</p>
+            <input id="namesInput" value="${escapeHtml(state.namesInput)}" />
+            <button id="btnDeal" type="button">Iniciar partida y repartir roles</button>
+            ${state.players.length ? `<button id="btnResume" class="secondary" type="button">Reanudar partida guardada</button>` : ""}
+            ${renderLog()}
+          `;
+          document.getElementById("namesInput").addEventListener("input", (e) => {
+            state.namesInput = e.target.value;
+            saveState();
+          });
+          document.getElementById("btnDeal").addEventListener("click", dealRoles);
+          const btnResume = document.getElementById("btnResume");
+          if (btnResume) btnResume.addEventListener("click", () => { state.phase = "crisis"; render(); });
+          return;
+        }
+
+        if (state.phase === "deal") {
+          const p = state.players[state.dealIdx];
+          app.innerHTML = `
+            <p class="small">Fase de reparto · Ciclo ${state.cycle}</p>
+            <div class="panel ${state.dealHidden ? "locked" : ""}">
+              <strong>Turno de ${escapeHtml(p.name)} (${state.dealIdx + 1}/${state.players.length})</strong>
+              ${
+                state.dealHidden
+                  ? "<p>Pasa el celular en privado y toca para ver tu rol.</p>"
+                  : `<div class="pills">
+                       <span class="pill">Rol: <b>${escapeHtml(p.main)}</b></span>
+                       <span class="pill">Especialidad: <b>${escapeHtml(p.spec)}</b></span>
+                       <span class="pill">Bando: <b>${p.side === "bad" ? "Hostil" : p.side === "neutral" ? "Neutral" : "Leal"}</b></span>
+                     </div>
+                     <p>${escapeHtml(p.desc)}</p>`
+              }
+            </div>
+            <button id="btnDealToggle" type="button">${
+              state.dealHidden ? "Mostrar mi rol" : state.dealSingle ? "Ocultar y volver a crisis" : "Ocultar y siguiente"
+            }</button>
+            <div class="pills">
+              ${state.players.map((pl, i) => `<button type="button" class="secondary small-btn" data-reopen="${i}">Revisar ${escapeHtml(pl.name)}</button>`).join("")}
+            </div>
+            <button id="btnReset" class="secondary" type="button">Reiniciar configuración</button>
+          `;
+          document.getElementById("btnDealToggle").addEventListener("click", () => {
+            if (state.dealHidden) {
+              state.dealHidden = false;
+            } else if (state.dealSingle) {
+              state.dealHidden = true;
+              state.dealSingle = false;
+              state.phase = "crisis";
+            } else {
+              state.dealHidden = true;
+              if (state.dealIdx + 1 >= state.players.length) {
+                startCrisis();
+                return;
+              }
+              state.dealIdx += 1;
+            }
+            saveState();
+            render();
+          });
+          app.querySelectorAll("[data-reopen]").forEach((b) => {
+            b.addEventListener("click", () => {
+              state.dealIdx = Number(b.dataset.reopen);
+              state.dealHidden = false;
+              state.dealSingle = true;
+              saveState();
+              render();
+            });
+          });
+          document.getElementById("btnReset").addEventListener("click", () => {
+            state = freshSetupState();
+            saveState();
+            render();
           });
           return;
         }
-        const p = players[idx];
-        game.innerHTML =
-          `<div class="box ${hidden ? "" : "open"}"><strong>Turno de ${p.name} (${idx + 1}/${players.length})</strong>` +
-          (hidden
-            ? "<p>Pantalla bloqueada. Pasa el celular y toca para ver.</p>"
-            : `<div><span class="pill">Rol: <b>${p.main}</b></span><span class="pill">Especialidad: <b>${p.spec}</b></span></div>`) +
-          `</div><button type="button" id="btnToggle">${hidden ? "Mostrar mi rol" : "Ocultar y siguiente"}</button>`;
-        document.getElementById("btnToggle").addEventListener("click", () => {
-          if (hidden) { hidden = false; }
-          else { hidden = true; if (idx + 1 >= players.length) done = true; else idx++; }
-          render();
-        });
+
+        if (state.phase === "crisis") {
+          const c = state.crisis;
+          app.innerHTML = `
+            <p class="small">Ciclo ${state.cycle} · Crisis orbital</p>
+            ${renderStats()}
+            <div class="panel alert">
+              <strong>${escapeHtml(c.title)}</strong>
+              <p>${escapeHtml(c.desc)}</p>
+            </div>
+            <button id="btnCrisisA" type="button">${escapeHtml(c.aLabel)}</button>
+            <button id="btnCrisisB" class="secondary" type="button">${escapeHtml(c.bLabel)}</button>
+            ${renderLog()}
+          `;
+          document.getElementById("btnCrisisA").addEventListener("click", () => resolveCrisis("a"));
+          document.getElementById("btnCrisisB").addEventListener("click", () => resolveCrisis("b"));
+          return;
+        }
+
+        if (state.phase === "action") {
+          const p = state.players[state.actionIdx];
+          const targets = alivePlayers().filter((x) => x.id !== p.id);
+          app.innerHTML = `
+            <p class="small">Ciclo ${state.cycle} · Acciones secretas</p>
+            ${renderStats()}
+            <div class="panel ${state.actionHidden ? "locked" : "info"}">
+              <strong>Turno secreto de ${escapeHtml(p.name)}</strong>
+              ${
+                state.actionHidden
+                  ? "<p>Pasa el celular a " + escapeHtml(p.name) + " para ejecutar su acción.</p>"
+                  : `<div class="pills">
+                       <span class="pill">Rol: <b>${escapeHtml(p.main)}</b></span>
+                       <span class="pill">Esp.: <b>${escapeHtml(p.spec)}</b></span>
+                     </div>
+                     <p class="small">Última nota: ${escapeHtml(p.lastAction)}</p>
+                     <label class="small">Acción</label>
+                     <select id="actType">
+                       <option value="stabilize">Estabilizar soporte vital (+10 O₂, -6 E)</option>
+                       <option value="repair">Reparar casco (+E/C, -8 E)</option>
+                       <option value="sabotage">Sabotear sistemas (-12 E, -10 C, +sospecha)</option>
+                       <option value="scan">Escanear objetivo (lee bando)</option>
+                       <option value="accuse">Marcar sospecha en objetivo</option>
+                       <option value="wait">Mantener perfil bajo</option>
+                     </select>
+                     <label class="small">Objetivo (si aplica)</label>
+                     <select id="actTarget">
+                       ${targets.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join("")}
+                     </select>`
+              }
+            </div>
+            ${
+              state.actionHidden
+                ? `<button id="btnOpenAct" type="button">Abrir mi turno secreto</button>`
+                : `<button id="btnConfirmAct" type="button">Confirmar acción y ocultar</button>`
+            }
+            ${renderLog()}
+          `;
+          const btnOpen = document.getElementById("btnOpenAct");
+          if (btnOpen) {
+            btnOpen.addEventListener("click", () => {
+              state.actionHidden = false;
+              saveState();
+              render();
+            });
+          }
+          const btnConfirm = document.getElementById("btnConfirmAct");
+          if (btnConfirm) {
+            btnConfirm.addEventListener("click", () => {
+              const type = document.getElementById("actType").value;
+              const targetId = document.getElementById("actTarget")?.value;
+              applySecretAction(p, type, targetId);
+              const next = nextAliveIdx(state.actionIdx);
+              if (next === -1) {
+                state.phase = "vote";
+              } else {
+                state.actionIdx = next;
+                state.actionHidden = true;
+              }
+              saveState();
+              render();
+            });
+          }
+          return;
+        }
+
+        if (state.phase === "vote") {
+          const alive = alivePlayers();
+          app.innerHTML = `
+            <p class="small">Ciclo ${state.cycle} · Debate y compuerta</p>
+            ${renderStats()}
+            <div class="panel">
+              <strong>Tripulación activa</strong>
+              ${state.players.map((pl) => `
+                <div style="margin-top:8px;">
+                  <span class="${pl.alive ? "tag-alive" : "tag-dead"}">${pl.alive ? "ACTIVO" : "FUERA"}</span>
+                  <b>${escapeHtml(pl.name)}</b> · Sospecha: ${pl.suspicion}
+                  ${pl.alive ? `<button type="button" class="danger small-btn" data-eject="${pl.id}">Expulsar</button>` : ""}
+                </div>
+              `).join("")}
+            </div>
+            <button id="btnSkipVote" class="secondary" type="button">No expulsar a nadie (siguiente ciclo)</button>
+            ${renderLog()}
+          `;
+          app.querySelectorAll("[data-eject]").forEach((b) => {
+            b.addEventListener("click", () => ejectPlayer(b.dataset.eject));
+          });
+          document.getElementById("btnSkipVote").addEventListener("click", () => {
+            addLog("Votación sin expulsión.");
+            state.cycle += 1;
+            startCrisis();
+          });
+          return;
+        }
+
+        if (state.phase === "gameover") {
+          app.innerHTML = `
+            <div class="panel alert">
+              <strong>Fin de la partida</strong>
+              <p>${escapeHtml(state.winner || "")}</p>
+            </div>
+            ${renderStats()}
+            <h2>Roles revelados</h2>
+            <div class="panel">
+              ${state.players.map((pl) => `
+                <div style="padding:4px 0;">
+                  <b>${escapeHtml(pl.name)}</b>: ${escapeHtml(pl.main)} + ${escapeHtml(pl.spec)}
+                  (${pl.alive ? "Vivo" : "Expulsado"})
+                </div>
+              `).join("")}
+            </div>
+            <button id="btnPlayAgain" type="button">Nueva partida (mismos nombres)</button>
+            <button id="btnEditNames" class="secondary" type="button">Cambiar jugadores</button>
+            ${renderLog()}
+          `;
+          document.getElementById("btnPlayAgain").addEventListener("click", dealRoles);
+          document.getElementById("btnEditNames").addEventListener("click", () => {
+            state.phase = "setup";
+            saveState();
+            render();
+          });
+        }
       }
 
-      document.getElementById("btnDeal").addEventListener("click", startGame);
+      render();
     })();
   </script>
 </body>
