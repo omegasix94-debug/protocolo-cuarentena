@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <meta name="theme-color" content="#0b0f17" />
-  <title>Protocolo en la Cuarentena v6</title>
+  <title>Protocolo en la Cuarentena v7</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -136,6 +136,24 @@
     .summary-box div:last-child { border-bottom: 0; }
     .tag-alive { color: #3fb950; font-weight: 700; }
     .tag-dead { color: #f85149; font-weight: 700; }
+    .tag-priority {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(248, 81, 73, 0.18);
+      border: 1px solid #f85149;
+      color: #ff7b72;
+      font-size: 0.74rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+    .player-row.priority {
+      background: rgba(142, 36, 48, 0.14);
+      border: 1px solid rgba(248, 81, 73, 0.45);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
     ul.rules { margin: 6px 0 10px 18px; padding: 0; color: #c7d5e8; font-size: 0.9rem; line-height: 1.45; }
   </style>
 </head>
@@ -153,7 +171,8 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "protocolo_cuarentena_v6";
+      const STORAGE_KEY = "protocolo_cuarentena_v7";
+      const PRIORITY_SUSPICION = 5;
 
       const INTERROGATION_PROMPTS = [
         "¿Tu rol es de soporte, ataque o neutral? Responde en una frase.",
@@ -229,9 +248,10 @@
           side: "good",
           winText: "Gana con la Tripulación (expulsar malos o sobrevivir rondas objetivo).",
           trait: "Reflejos orbitales: compensa sacudidas de la nave.",
-          skill: "Corrección de rumbo: +10 O₂ y +6 Casco en maniobra.",
+          skill: "Corrección de rumbo: +10 O₂ y +6 Casco; maniobra de emergencia de 1 uso.",
           actions: [
             { id: "pilot_course", label: "Corregir trayectoria (+10 O₂, +6 C, -9 E)", needsTarget: false },
+            { id: "pilot_rush", label: "Corrección de emergencia (+1 ronda a los buenos, -12 E, -8 C) (1 uso)", needsTarget: false, once: true },
             { id: "hold", label: "Mantener inercia estable", needsTarget: false },
             { id: "accuse", label: "Señalar fallo de cabina en alguien", needsTarget: true }
           ]
@@ -275,12 +295,12 @@
         {
           name: "Carroñero",
           side: "neutral",
-          winText: "Propio: sobrevivir al colapso o quedar entre los últimos 2 vivos.",
+          winText: "Propio: sobrevivir al colapso o quedar entre los últimos 3 vivos.",
           trait: "Oportunista: no le importa el bando, solo su salida.",
-          skill: "Saqueo limpio: roba suministros o borra rastro propio.",
+          skill: "Saqueo y manipulación: ensucia a otros y borra su propio rastro.",
           actions: [
-            { id: "scav_loot", label: "Saquear pañol (-10 O₂, -8 E, +1 sospecha rival)", needsTarget: true },
-            { id: "med_clear", label: "Borrar rastro propio (1 uso/partida)", needsTarget: false, once: true },
+            { id: "scav_frame", label: "Desviar sospecha (+2 al objetivo, +1 propia)", needsTarget: true },
+            { id: "scav_swap", label: "Intercambiar sospecha con alguien (1 uso/partida)", needsTarget: true, once: true },
             { id: "hold", label: "Esperar el colapso en silencio", needsTarget: false }
           ]
         }
@@ -300,7 +320,6 @@
       ];
 
       const CRISES = [
-        // Escasez
         {
           title: "Fuga en compuerta B",
           desc: "Presión inestable en el sector de carga.",
@@ -337,12 +356,11 @@
           bLabel: "Derivar batería (caída de energía)",
           bEffect: (s) => { s.energy -= 22; return "Protocolo B: batería drenada."; }
         },
-        // Exceso / Inestabilidad
         {
           title: "Inestabilidad cuántica del núcleo",
           desc: "El reactor entra en un estado anómalo y genera energía de forma espontánea.",
           type: "excess",
-          aLabel: "Dejar que cargue (+28 E, próximo daño de casco ×1.5)",
+          aLabel: "Dejar que cargue (+28 E, daño de casco ×1.5 esta ronda)",
           aEffect: (s) => { s.energy += 28; s.nextHullMultiplier = 1.5; return "Protocolo A: el núcleo cargó sin control."; },
           bLabel: "Forzar estabilización (+10 E, -11 C)",
           bEffect: (s) => { s.energy += 10; s.hull -= 11; return "Protocolo B: estabilización forzada."; }
@@ -438,6 +456,7 @@
           privateNotice: "",
           roundNotes: [],
           lastRoundSummary: null,
+          pendingSummaryAfterCrisis: false,
           crisis: null,
           ejectedGoodCount: 0,
           parasiteContamRounds: 0,
@@ -462,7 +481,7 @@
           if (!raw) return null;
           const parsed = JSON.parse(raw);
           if (!parsed || !Array.isArray(parsed.players)) return null;
-          return parsed;
+          return { ...freshSetupState(), ...parsed };
         } catch (_) { return null; }
       }
 
@@ -483,7 +502,6 @@
       }
 
       function clampStats() {
-        // Solo suelo en 0. Ya no hay techo de 100 para permitir excesos.
         state.oxygen = Math.max(0, state.oxygen);
         state.energy = Math.max(0, state.energy);
         state.hull = Math.max(0, state.hull);
@@ -493,8 +511,11 @@
         return state.players.filter((p) => p && p.alive);
       }
 
+      function hasPrioritySuspects() {
+        return alivePlayers().some((p) => p.suspicion >= PRIORITY_SUSPICION);
+      }
+
       function checkSecondaryCrisis() {
-        // Prioridad: Casco > Energía > Oxígeno
         if (state.hull >= 150) {
           state.crisis = SECONDARY_CRISES.hull;
           state.isSecondaryCrisis = true;
@@ -576,9 +597,9 @@
           return true;
         }
 
-        if (scavengers.length > 0 && alive.length <= 2) {
+        if (scavengers.length > 0 && alive.length <= 3) {
           state.phase = "gameover";
-          state.winner = `¡Victoria del Carroñero (${scavengers.map(s => s.name).join(", ")})! Quedó entre los últimos vivos.`;
+          state.winner = `¡Victoria del Carroñero (${scavengers.map(s => s.name).join(", ")})! Quedó entre los últimos 3 vivos.`;
           return true;
         }
 
@@ -632,6 +653,7 @@
         state.dealSingle = false;
         state.roundNotes = [];
         state.lastRoundSummary = null;
+        state.pendingSummaryAfterCrisis = false;
         state.privateNotice = "";
         state.pendingNextIdx = -1;
         state.ejectedGoodCount = 0;
@@ -652,6 +674,7 @@
       function startCrisis() {
         state.crisis = CRISES[Math.floor(Math.random() * CRISES.length)];
         state.isSecondaryCrisis = false;
+        state.pendingSummaryAfterCrisis = false;
         state.roundNotes = [];
         state.privateNotice = "";
         state.pendingNextIdx = -1;
@@ -669,20 +692,26 @@
         clampStats();
         state.roundNotes.push(note);
 
-        // Si acabamos de resolver una secundaria, limpiamos el flag
-        if (state.isSecondaryCrisis) {
-          state.isSecondaryCrisis = false;
-        }
+        const wasSecondary = state.isSecondaryCrisis;
+        const returnToSummary = state.pendingSummaryAfterCrisis;
+        state.isSecondaryCrisis = false;
 
-        // Revisar si hay que lanzar una secundaria por exceso
-        if (checkSecondaryCrisis()) {
-          state.phase = "crisis";
+        if (checkEndConditions()) {
+          state.pendingSummaryAfterCrisis = false;
           saveState();
           render();
           return;
         }
 
-        if (checkEndConditions()) {
+        if (wasSecondary && returnToSummary) {
+          state.pendingSummaryAfterCrisis = false;
+          if (state.lastRoundSummary) {
+            state.lastRoundSummary.oxygen = state.oxygen;
+            state.lastRoundSummary.energy = state.energy;
+            state.lastRoundSummary.hull = state.hull;
+            state.lastRoundSummary.notes = state.roundNotes.slice();
+          }
+          state.phase = "summary";
           saveState();
           render();
           return;
@@ -718,6 +747,14 @@
 
         const mitigateO2 = (loss) => hasAntidote ? Math.max(0, loss - 6) : loss;
         const mitigateE  = (loss) => hasFirewall  ? Math.max(0, loss - 6) : loss;
+        const applyHullDamage = (loss) => {
+          let dmg = loss;
+          if (state.nextHullMultiplier > 1) {
+            dmg = Math.ceil(dmg * state.nextHullMultiplier);
+            state.nextHullMultiplier = 1;
+          }
+          state.hull -= dmg;
+        };
 
         if (useSpecScan && !actor.usedSpecScan) {
           actor.usedSpecScan = true;
@@ -741,11 +778,10 @@
         } else if (actionId === "med_clear") {
           actor.usedOnce = true;
           actor.suspicion = Math.max(0, actor.suspicion - 2);
-          notice = notice || (actor.role.name === "Carroñero" ? "Rastro borrado." : "Sospecha propia reducida.");
+          notice = notice || "Sospecha propia reducida.";
           state.roundNotes.push("Se realizó una limpieza de expediente.");
         } else if (actionId === "tech_repair") {
-          let gain = 16 + bonus + sealBonus;
-          state.hull += gain;
+          state.hull += 16 + bonus + sealBonus;
           state.energy -= mitigateE(8);
           state.roundNotes.push("Reparación estructural en el casco.");
         } else if (actionId === "sec_lock") {
@@ -757,32 +793,29 @@
           state.roundNotes.push("Interrogatorio registrado en un sector.");
         } else if (actionId === "eng_power") {
           state.energy += 14 + bonus;
-          state.hull -= mitigateO2(5);
+          state.hull -= 5;
           state.roundNotes.push("Reactor rebalanceado.");
         } else if (actionId === "pilot_course") {
           state.oxygen += 10;
           state.hull += 6 + bonus;
           state.energy -= mitigateE(9);
           state.roundNotes.push("Corrección de rumbo completada.");
+        } else if (actionId === "pilot_rush") {
+          actor.usedOnce = true;
+          state.goodRoundsSurvived += 1;
+          state.energy -= mitigateE(12);
+          applyHullDamage(8);
+          actor.suspicion += 1;
+          notice = notice || "Corrección de emergencia ejecutada (+1 ronda válida, +1 sospecha propia).";
+          state.roundNotes.push("Maniobra de emergencia detectada: +1 ronda válida para los buenos.");
         } else if (actionId === "sab_reactor") {
-          let eLoss = 14 + bonus;
-          let hLoss = 8;
-          if (state.nextHullMultiplier > 1) {
-            hLoss = Math.ceil(hLoss * state.nextHullMultiplier);
-            state.nextHullMultiplier = 1;
-          }
-          state.energy -= eLoss;
-          state.hull -= hLoss;
+          state.energy -= 14 + bonus;
+          applyHullDamage(8);
           actor.suspicion += Math.max(0, 1 - stealth);
           state.roundNotes.push("Cortocircuito detectado en el reactor.");
         } else if (actionId === "para_vent") {
           state.oxygen -= 16 + bonus;
-          let hLoss = 6;
-          if (state.nextHullMultiplier > 1) {
-            hLoss = Math.ceil(hLoss * state.nextHullMultiplier);
-            state.nextHullMultiplier = 1;
-          }
-          state.hull -= hLoss;
+          applyHullDamage(6);
           actor.suspicion += Math.max(0, 1 - stealth);
           state.parasiteContamThisRound = true;
           state.roundNotes.push("Alteración biológica en ductos.");
@@ -800,11 +833,17 @@
           state.oxygen += 4;
           state.energy -= mitigateE(6);
           state.roundNotes.push("Mantenimiento reportado en bitácora.");
-        } else if (actionId === "scav_loot" && target) {
-          state.oxygen -= mitigateO2(10);
-          state.energy -= mitigateE(8);
-          target.suspicion += 1;
-          state.roundNotes.push("Faltante detectado en el pañol.");
+        } else if (actionId === "scav_frame" && target) {
+          target.suspicion += 2;
+          actor.suspicion += Math.max(0, 1 - stealth);
+          state.roundNotes.push("Se desvió sospecha en el registro.");
+        } else if (actionId === "scav_swap" && target) {
+          actor.usedOnce = true;
+          const temp = actor.suspicion;
+          actor.suspicion = target.suspicion;
+          target.suspicion = temp;
+          notice = notice || `Intercambiaste sospecha con ${target.name} (ahora tienes ${actor.suspicion}).`;
+          state.roundNotes.push("Hubo un intercambio anómalo de sospechas.");
         } else if (actionId === "accuse" && target) {
           target.suspicion += actor.role.name === "Tripulación" ? 2 : 1;
           state.roundNotes.push("Se elevó una sospecha formal.");
@@ -860,16 +899,9 @@
         if (state.parasiteContamThisRound) {
           state.parasiteContamRounds += 1;
         }
+        state.nextHullMultiplier = 1;
         applyHullZeroPenalty();
         clampStats();
-
-        // Revisar secundaria por exceso al final de ronda
-        if (checkSecondaryCrisis()) {
-          state.phase = "crisis";
-          saveState();
-          render();
-          return;
-        }
 
         if (state.energy <= 0) {
           state.energyBlackoutNotice = "Energía en 0%: se bloquea el avance de ronda hacia la victoria por turnos de los buenos.";
@@ -895,6 +927,15 @@
           render();
           return;
         }
+
+        if (!state.isSecondaryCrisis && checkSecondaryCrisis()) {
+          state.pendingSummaryAfterCrisis = true;
+          state.phase = "crisis";
+          saveState();
+          render();
+          return;
+        }
+
         state.phase = "summary";
         saveState();
         render();
@@ -903,6 +944,7 @@
       function ejectPlayer(id) {
         const p = state.players.find((x) => x.id === Number(id));
         if (!p || !p.alive) return;
+        if (hasPrioritySuspects() && p.suspicion < PRIORITY_SUSPICION) return;
         p.alive = false;
         if (p.side === "good") state.ejectedGoodCount += 1;
         closeRoundSummary(`${p.name} fue expulsado (${p.role.name} / ${p.spec.name}).`);
@@ -915,7 +957,7 @@
           if (v <= 50) return "warn";
           return "";
         };
-        const display = (v) => Math.min(v, 100); // la barra se llena a 100, el número muestra el real
+        const display = (v) => Math.min(Math.max(v, 0), 100);
         return `
           <div class="stats">
             <div class="stat">
@@ -946,7 +988,7 @@
       function renderTutorial() {
         const app = document.getElementById("app");
         app.innerHTML = `
-          <h2>Tutorial · Protocolo en la Cuarentena v6</h2>
+          <h2>Tutorial · Protocolo en la Cuarentena v7</h2>
           <p>Juego presencial de 4 a 10 jugadores pasando un solo celular.</p>
           <h3>1. Recursos y reglas críticas</h3>
           <ul class="rules">
@@ -956,9 +998,10 @@
             <li><b>Casco = 0:</b> se eliminan 2 jugadores al azar (o 3 si hay resonancia activa).</li>
             <li><b>Excesos:</b> Oxígeno ≥131, Energía ≥141 o Casco ≥150 disparan una <b>crisis secundaria</b> automática.</li>
           </ul>
-          <h3>2. Sospecha e interrogatorio</h3>
+          <h3>2. Sospecha, prioridad e interrogatorio</h3>
           <ul class="rules">
             <li>Canjea 2 puntos de sospecha (1 vez/ronda) para forzar un interrogatorio en voz alta.</li>
+            <li><b>Sospecha ≥ 5:</b> marca <b>PRIORIDAD DE EXPULSIÓN</b> y obliga a expulsar a un jugador prioritario antes de cerrar la ronda.</li>
           </ul>
           <h3>3. Condiciones de victoria</h3>
           <ul class="rules">
@@ -967,7 +1010,7 @@
             <li><b>Saboteador:</b> casco a 0 con él vivo.</li>
             <li><b>Parásito:</b> O₂ a 0 o contaminar ≥2 rondas y seguir vivo.</li>
             <li><b>Espía:</b> expulsar 2 buenos o cerrar con sospecha &lt; 3.</li>
-            <li><b>Carroñero:</b> sobrevivir al colapso o quedar entre los últimos 2 vivos.</li>
+            <li><b>Carroñero:</b> sobrevivir al colapso o quedar entre los últimos 3 vivos.</li>
           </ul>
           <h3>4. Roles</h3>
           <div class="summary-box">
@@ -992,10 +1035,10 @@
           if (state.phase === "setup") {
             app.innerHTML = `
               <p>Escribe 4 a 10 nombres separados por coma. Recursos ocultos durante la ronda; se revelan al final.</p>
-              <p class="small">v6: ahora los excesos (≥131 O₂, ≥141 E, ≥150 C) disparan crisis secundarias.</p>
+              <p class="small">v7: Carroñero rediseñado, Piloto con maniobra de emergencia y prioridad de expulsión en sospecha ≥ 5.</p>
               <input id="namesInput" value="${escapeHtml(state.namesInput)}" />
               <button id="btnDeal" type="button">Repartir roles y empezar</button>
-              ${state.players.length ? `<button id="btnResume" class="secondary" type="button">Reanudar ronda actual</button>` : ""}
+              ${state.players.length ? `<button id="btnResume" class="secondary" type="button">Reanudar partida actual</button>` : ""}
             `;
             document.getElementById("namesInput").addEventListener("input", (e) => {
               state.namesInput = e.target.value;
@@ -1005,7 +1048,7 @@
             const btnResume = document.getElementById("btnResume");
             if (btnResume) {
               btnResume.addEventListener("click", () => {
-                state.phase = state.crisis ? "crisis" : "deal";
+                state.phase = state.prevPhase && state.prevPhase !== "setup" ? state.prevPhase : (state.crisis ? "crisis" : "deal");
                 render();
               });
             }
@@ -1155,8 +1198,14 @@
                 const targetId = document.getElementById("actTarget")?.value;
                 const useScan = Boolean(document.getElementById("chkScan")?.checked);
                 const notice = applyRoleAction(p, actId, targetId, useScan);
-                const next = nextAliveIdx(state.actionIdx);
 
+                if (checkEndConditions()) {
+                  saveState();
+                  render();
+                  return;
+                }
+
+                const next = nextAliveIdx(state.actionIdx);
                 if (notice) {
                   state.privateNotice = notice;
                   state.actionHidden = true;
@@ -1205,9 +1254,18 @@
           if (state.phase === "vote") {
             const canRedeem = state.interrogationUsedCycle !== state.cycle;
             const sortedPlayers = [...state.players].sort((a, b) => b.suspicion - a.suspicion);
+            const hasPriority = hasPrioritySuspects();
 
             app.innerHTML = `
               <p class="small">Ronda ${state.cycle} · Debate, interrogatorio y compuerta</p>
+              ${
+                hasPriority
+                  ? `<div class="panel alert">
+                       <strong>PRIORIDAD DE EXPULSIÓN ACTIVA</strong>
+                       <p>Hay al menos un jugador con sospecha ≥ ${PRIORITY_SUSPICION}. La mesa debe expulsar a un jugador prioritario antes de cerrar la ronda.</p>
+                     </div>`
+                  : ""
+              }
               ${
                 state.activeInterrogation
                   ? `<div class="panel info">
@@ -1218,21 +1276,28 @@
               }
               <div class="panel">
                 <strong>Sospecha acumulada</strong>
-                ${sortedPlayers.map((pl) => `
-                  <div style="margin-top:8px;">
-                    <span class="${pl.alive ? "tag-alive" : "tag-dead"}">${pl.alive ? "ACTIVO" : "FUERA"}</span>
-                    <b>${escapeHtml(pl.name)}</b> · Sospecha: ${pl.suspicion}
-                    ${
-                      pl.alive
-                        ? `<button type="button" class="secondary small-btn" data-interrogate="${pl.id}" ${!canRedeem || pl.suspicion < 2 ? "disabled" : ""}>Interrogar (-2)</button>
-                           <button type="button" class="danger small-btn" data-eject="${pl.id}">Expulsar</button>`
-                        : ""
-                    }
-                  </div>
-                `).join("")}
+                ${sortedPlayers.map((pl) => {
+                  const isPriority = pl.alive && pl.suspicion >= PRIORITY_SUSPICION;
+                  const ejectDisabled = hasPriority && !isPriority;
+                  return `
+                    <div class="player-row ${isPriority ? "priority" : ""}" style="margin-top:8px;">
+                      <span class="${pl.alive ? "tag-alive" : "tag-dead"}">${pl.alive ? "ACTIVO" : "FUERA"}</span>
+                      <b>${escapeHtml(pl.name)}</b> · Sospecha: ${pl.suspicion}
+                      ${isPriority ? `<span class="tag-priority">PRIORIDAD DE EXPULSIÓN</span>` : ""}
+                      ${
+                        pl.alive
+                          ? `<div>
+                               <button type="button" class="secondary small-btn" data-interrogate="${pl.id}" ${!canRedeem || pl.suspicion < 2 ? "disabled" : ""}>Interrogar (-2)</button>
+                               <button type="button" class="danger small-btn" data-eject="${pl.id}" ${ejectDisabled ? "disabled" : ""}>Expulsar</button>
+                             </div>`
+                          : ""
+                      }
+                    </div>
+                  `;
+                }).join("")}
                 <p class="small" style="margin-top:8px;">${canRedeem ? "Canje disponible en esta ronda (requiere 2 de sospecha)." : "Interrogatorio por canje ya usado en esta ronda."}</p>
               </div>
-              <button id="btnSkipVote" class="secondary" type="button">No expulsar y cerrar ronda</button>
+              <button id="btnSkipVote" class="secondary" type="button" ${hasPriority ? "disabled" : ""}>No expulsar y cerrar ronda</button>
             `;
             app.querySelectorAll("[data-interrogate]").forEach((b) => {
               b.addEventListener("click", () => redeemInterrogation(b.dataset.interrogate));
@@ -1241,6 +1306,7 @@
               b.addEventListener("click", () => ejectPlayer(b.dataset.eject));
             });
             document.getElementById("btnSkipVote").addEventListener("click", () => {
+              if (hasPrioritySuspects()) return;
               closeRoundSummary("Nadie fue expulsado en esta ronda.");
             });
             return;
