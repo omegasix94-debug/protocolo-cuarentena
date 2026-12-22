@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <meta name="theme-color" content="#0b0f17" />
-  <title>Protocolo en la Cuarentena</title>
+  <title>Protocolo en la Cuarentena v6</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -56,6 +56,7 @@
     .bar > i { display: block; height: 100%; background: #3fb950; transition: width 0.25s; }
     .bar.warn > i { background: #d29922; }
     .bar.crit > i { background: #f85149; }
+    .bar.over > i { background: #a371f7; }
     input, select {
       width: 100%;
       padding: 11px 12px;
@@ -107,6 +108,7 @@
     .panel.locked { border-left-color: #d29922; }
     .panel.alert { border-left-color: #f85149; }
     .panel.info { border-left-color: #2f81f7; }
+    .panel.over { border-left-color: #a371f7; }
     .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .pill {
       background: #131b29;
@@ -151,7 +153,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "protocolo_cuarentena_v5";
+      const STORAGE_KEY = "protocolo_cuarentena_v6";
 
       const INTERROGATION_PROMPTS = [
         "¿Tu rol es de soporte, ataque o neutral? Responde en una frase.",
@@ -298,9 +300,11 @@
       ];
 
       const CRISES = [
+        // Escasez
         {
           title: "Fuga en compuerta B",
           desc: "Presión inestable en el sector de carga.",
+          type: "scarcity",
           aLabel: "Sellar compuerta (coste energético)",
           aEffect: (s) => { s.energy -= 15; s.hull -= 5; return "Protocolo A: compuerta B sellada."; },
           bLabel: "Ventilar rápido (caída de aire)",
@@ -309,6 +313,7 @@
         {
           title: "Tormenta de micrometeoritos",
           desc: "Impactos continuos contra el blindaje.",
+          type: "scarcity",
           aLabel: "Escudos al máximo (consumo severo)",
           aEffect: (s) => { s.energy -= 20; s.hull -= 5; return "Protocolo A: escudos sobrecargados."; },
           bLabel: "Maniobra brusca (daño estructural)",
@@ -317,6 +322,7 @@
         {
           title: "Brote en enfermería",
           desc: "Filtros biológicos saturados.",
+          type: "scarcity",
           aLabel: "Purga de aire (pérdida de O₂)",
           aEffect: (s) => { s.oxygen -= 18; s.energy -= 5; return "Protocolo A: purga biológica aplicada."; },
           bLabel: "Cuarentena manual (daño en casco/energía)",
@@ -325,12 +331,89 @@
         {
           title: "Apagón parcial del reactor",
           desc: "Oscilación crítica en el núcleo.",
+          type: "scarcity",
           aLabel: "Reiniciar núcleo (riesgo mixto)",
           aEffect: (s) => { s.hull -= 12; s.oxygen -= 10; return "Protocolo A: reinicio de núcleo."; },
           bLabel: "Derivar batería (caída de energía)",
           bEffect: (s) => { s.energy -= 22; return "Protocolo B: batería drenada."; }
+        },
+        // Exceso / Inestabilidad
+        {
+          title: "Inestabilidad cuántica del núcleo",
+          desc: "El reactor entra en un estado anómalo y genera energía de forma espontánea.",
+          type: "excess",
+          aLabel: "Dejar que cargue (+28 E, próximo daño de casco ×1.5)",
+          aEffect: (s) => { s.energy += 28; s.nextHullMultiplier = 1.5; return "Protocolo A: el núcleo cargó sin control."; },
+          bLabel: "Forzar estabilización (+10 E, -11 C)",
+          bEffect: (s) => { s.energy += 10; s.hull -= 11; return "Protocolo B: estabilización forzada."; }
+        },
+        {
+          title: "Hiperactividad de los filtros de aire",
+          desc: "Los sistemas de soporte vital se sobrecompensan y saturan la atmósfera.",
+          type: "excess",
+          aLabel: "Dejarlos trabajar (+25 O₂, -9 E)",
+          aEffect: (s) => { s.oxygen += 25; s.energy -= 9; return "Protocolo A: filtros en hiperactividad."; },
+          bLabel: "Recorte forzoso de filtros (+9 O₂, -8 C)",
+          bEffect: (s) => { s.oxygen += 9; s.hull -= 8; return "Protocolo B: filtros recortados."; }
+        },
+        {
+          title: "Soldadura automática descontrolada",
+          desc: "El sistema de reparación autónoma empieza a soldar sin parar.",
+          type: "excess",
+          aLabel: "Dejarlo actuar (+24 C, -13 E)",
+          aEffect: (s) => { s.hull += 24; s.energy -= 13; return "Protocolo A: soldadura automática descontrolada."; },
+          bLabel: "Apagar el sistema automático (+7 C, -7 O₂)",
+          bEffect: (s) => { s.hull += 7; s.oxygen -= 7; return "Protocolo B: sistema automático apagado."; }
+        },
+        {
+          title: "Pico de presión atmosférica positiva",
+          desc: "La nave gana presión interna de forma anómala.",
+          type: "excess",
+          aLabel: "Aceptar la sobresaturación (+18 O₂, -6 C)",
+          aEffect: (s) => { s.oxygen += 18; s.hull -= 6; return "Protocolo A: sobresaturación aceptada."; },
+          bLabel: "Aliviar por válvulas (+5 O₂, -11 E)",
+          bEffect: (s) => { s.oxygen += 5; s.energy -= 11; return "Protocolo B: presión aliviada."; }
+        },
+        {
+          title: "Realimentación del núcleo",
+          desc: "El reactor entra en un bucle de realimentación energética.",
+          type: "excess",
+          aLabel: "Aprovechar el bucle (+32 E, -8 O₂, -5 C)",
+          aEffect: (s) => { s.energy += 32; s.oxygen -= 8; s.hull -= 5; return "Protocolo A: bucle aprovechado."; },
+          bLabel: "Cortar el bucle (+6 E, -14 C)",
+          bEffect: (s) => { s.energy += 6; s.hull -= 14; return "Protocolo B: bucle cortado."; }
         }
       ];
+
+      const SECONDARY_CRISES = {
+        oxygen: {
+          title: "Toxicidad por hiperoxia",
+          desc: "El exceso de oxígeno puro está oxidando tejidos y sistemas.",
+          type: "secondary",
+          aLabel: "Ventilación brutal (-30 O₂, -6 E)",
+          aEffect: (s) => { s.oxygen -= 30; s.energy -= 6; return "Secundaria A: ventilación brutal aplicada."; },
+          bLabel: "Sellado + filtrado químico (-16 O₂, -12 C, -8 E)",
+          bEffect: (s) => { s.oxygen -= 16; s.hull -= 12; s.energy -= 8; return "Secundaria B: filtrado químico de emergencia."; }
+        },
+        energy: {
+          title: "Fusión parcial del núcleo",
+          desc: "El reactor está al borde del colapso por exceso de carga.",
+          type: "secondary",
+          aLabel: "Descarga de emergencia total (-35 E)",
+          aEffect: (s) => { s.energy -= 35; return "Secundaria A: descarga total del núcleo."; },
+          bLabel: "Derivación desesperada (-15 E, -18 C, -10 O₂)",
+          bEffect: (s) => { s.energy -= 15; s.hull -= 18; s.oxygen -= 10; return "Secundaria B: derivación desesperada."; }
+        },
+        hull: {
+          title: "Resonancia estructural crítica",
+          desc: "El casco está tan rígido por exceso de refuerzos que cualquier impacto se amplifica.",
+          type: "secondary",
+          aLabel: "Recorte de emergencia de placas (-28 C)",
+          aEffect: (s) => { s.hull -= 28; return "Secundaria A: placas recortadas de emergencia."; },
+          bLabel: "Mantener y absorber el riesgo (-8 C, próximo daño elimina +1 jugador)",
+          bEffect: (s) => { s.hull -= 8; s.nextExtraKill = true; return "Secundaria B: se acepta el riesgo de resonancia."; }
+        }
+      };
 
       let state = loadState() || freshSetupState();
 
@@ -362,7 +445,10 @@
           energyBlackoutNotice: "",
           interrogationUsedCycle: 0,
           activeInterrogation: null,
-          winner: null
+          winner: null,
+          nextHullMultiplier: 1,
+          nextExtraKill: false,
+          isSecondaryCrisis: false
         };
       }
 
@@ -397,13 +483,37 @@
       }
 
       function clampStats() {
-        state.oxygen = Math.max(0, Math.min(100, state.oxygen));
-        state.energy = Math.max(0, Math.min(100, state.energy));
-        state.hull = Math.max(0, Math.min(100, state.hull));
+        // Solo suelo en 0. Ya no hay techo de 100 para permitir excesos.
+        state.oxygen = Math.max(0, state.oxygen);
+        state.energy = Math.max(0, state.energy);
+        state.hull = Math.max(0, state.hull);
       }
 
       function alivePlayers() {
         return state.players.filter((p) => p && p.alive);
+      }
+
+      function checkSecondaryCrisis() {
+        // Prioridad: Casco > Energía > Oxígeno
+        if (state.hull >= 150) {
+          state.crisis = SECONDARY_CRISES.hull;
+          state.isSecondaryCrisis = true;
+          state.roundNotes.push("¡ALERTA! Casco en zona crítica (≥150). Crisis secundaria activada.");
+          return true;
+        }
+        if (state.energy >= 141) {
+          state.crisis = SECONDARY_CRISES.energy;
+          state.isSecondaryCrisis = true;
+          state.roundNotes.push("¡ALERTA! Energía en zona crítica (≥141). Crisis secundaria activada.");
+          return true;
+        }
+        if (state.oxygen >= 131) {
+          state.crisis = SECONDARY_CRISES.oxygen;
+          state.isSecondaryCrisis = true;
+          state.roundNotes.push("¡ALERTA! Oxígeno en zona crítica (≥131). Crisis secundaria activada.");
+          return true;
+        }
+        return false;
       }
 
       function checkEndConditions() {
@@ -413,7 +523,6 @@
         const goods = alive.filter((p) => p.side === "good");
         const scavengers = alive.filter((p) => p.role.name === "Carroñero");
 
-        // 1. Oxígeno a 0
         if (state.oxygen <= 0) {
           const parasiteAlive = hostiles.some((p) => p.role.name === "Parásito");
           state.phase = "gameover";
@@ -427,7 +536,6 @@
           return true;
         }
 
-        // 2. Saboteador + casco a 0
         const sabAlive = hostiles.find((p) => p.role.name === "Saboteador" && state.hull <= 0);
         if (sabAlive) {
           state.phase = "gameover";
@@ -435,7 +543,6 @@
           return true;
         }
 
-        // 3. Espía logró expulsar 2 buenos
         const spyWin = hostiles.find((p) => p.role.name === "Espía" && state.ejectedGoodCount >= 2);
         if (spyWin) {
           state.phase = "gameover";
@@ -443,21 +550,18 @@
           return true;
         }
 
-        // 4. Hostiles igualan o superan a los buenos
         if (hostiles.length > 0 && hostiles.length >= goods.length) {
           state.phase = "gameover";
           state.winner = "¡Victoria de los malos! Superan o igualan a los buenos en la partida.";
           return true;
         }
 
-        // 5. Todos los hostiles expulsados
         if (hostiles.length === 0 && state.players.length > 0) {
           state.phase = "gameover";
           state.winner = "¡Victoria de los buenos! Todos los malos fueron expulsados.";
           return true;
         }
 
-        // 6. Victoria por rondas de los buenos (con secretos)
         if (state.goodRoundsSurvived >= state.targetGoodRounds) {
           const spyClean = hostiles.find((p) => p.role.name === "Espía" && p.suspicion < 3);
           const parasiteClean = hostiles.find((p) => p.role.name === "Parásito" && state.parasiteContamRounds >= 2);
@@ -472,7 +576,6 @@
           return true;
         }
 
-        // 7. Carroñero: últimos 2 vivos o menos
         if (scavengers.length > 0 && alive.length <= 2) {
           state.phase = "gameover";
           state.winner = `¡Victoria del Carroñero (${scavengers.map(s => s.name).join(", ")})! Quedó entre los últimos vivos.`;
@@ -490,7 +593,6 @@
           return;
         }
 
-        // Distribución limpia y predecible
         const hostileCount = list.length >= 7 ? 2 : 1;
         const neutralCount = list.length >= 6 ? 1 : 0;
 
@@ -539,6 +641,9 @@
         state.interrogationUsedCycle = 0;
         state.activeInterrogation = null;
         state.winner = null;
+        state.nextHullMultiplier = 1;
+        state.nextExtraKill = false;
+        state.isSecondaryCrisis = false;
         state.phase = "deal";
         saveState();
         render();
@@ -546,6 +651,7 @@
 
       function startCrisis() {
         state.crisis = CRISES[Math.floor(Math.random() * CRISES.length)];
+        state.isSecondaryCrisis = false;
         state.roundNotes = [];
         state.privateNotice = "";
         state.pendingNextIdx = -1;
@@ -562,11 +668,26 @@
         const note = choice === "a" ? c.aEffect(state) : c.bEffect(state);
         clampStats();
         state.roundNotes.push(note);
+
+        // Si acabamos de resolver una secundaria, limpiamos el flag
+        if (state.isSecondaryCrisis) {
+          state.isSecondaryCrisis = false;
+        }
+
+        // Revisar si hay que lanzar una secundaria por exceso
+        if (checkSecondaryCrisis()) {
+          state.phase = "crisis";
+          saveState();
+          render();
+          return;
+        }
+
         if (checkEndConditions()) {
           saveState();
           render();
           return;
         }
+
         const firstAlive = state.players.findIndex((p) => p.alive);
         state.actionIdx = firstAlive === -1 ? 0 : firstAlive;
         state.actionHidden = true;
@@ -595,7 +716,6 @@
         const hasFirewall = specName === "Cortafuegos";
         let notice = "";
 
-        // Mitigación real: solo reduce pérdidas, no regala recursos
         const mitigateO2 = (loss) => hasAntidote ? Math.max(0, loss - 6) : loss;
         const mitigateE  = (loss) => hasFirewall  ? Math.max(0, loss - 6) : loss;
 
@@ -624,7 +744,8 @@
           notice = notice || (actor.role.name === "Carroñero" ? "Rastro borrado." : "Sospecha propia reducida.");
           state.roundNotes.push("Se realizó una limpieza de expediente.");
         } else if (actionId === "tech_repair") {
-          state.hull += 16 + bonus + sealBonus;
+          let gain = 16 + bonus + sealBonus;
+          state.hull += gain;
           state.energy -= mitigateE(8);
           state.roundNotes.push("Reparación estructural en el casco.");
         } else if (actionId === "sec_lock") {
@@ -644,13 +765,24 @@
           state.energy -= mitigateE(9);
           state.roundNotes.push("Corrección de rumbo completada.");
         } else if (actionId === "sab_reactor") {
-          state.energy -= 14 + bonus;
-          state.hull -= 8;
+          let eLoss = 14 + bonus;
+          let hLoss = 8;
+          if (state.nextHullMultiplier > 1) {
+            hLoss = Math.ceil(hLoss * state.nextHullMultiplier);
+            state.nextHullMultiplier = 1;
+          }
+          state.energy -= eLoss;
+          state.hull -= hLoss;
           actor.suspicion += Math.max(0, 1 - stealth);
           state.roundNotes.push("Cortocircuito detectado en el reactor.");
         } else if (actionId === "para_vent") {
           state.oxygen -= 16 + bonus;
-          state.hull -= 6;
+          let hLoss = 6;
+          if (state.nextHullMultiplier > 1) {
+            hLoss = Math.ceil(hLoss * state.nextHullMultiplier);
+            state.nextHullMultiplier = 1;
+          }
+          state.hull -= hLoss;
           actor.suspicion += Math.max(0, 1 - stealth);
           state.parasiteContamThisRound = true;
           state.roundNotes.push("Alteración biológica en ductos.");
@@ -705,8 +837,14 @@
       function applyHullZeroPenalty() {
         const extraElims = [];
         if (state.hull <= 0) {
+          let killCount = 2;
+          if (state.nextExtraKill) {
+            killCount += 1;
+            state.nextExtraKill = false;
+            state.roundNotes.push("Resonancia estructural: se elimina 1 jugador adicional.");
+          }
           const pool = shuffle(alivePlayers());
-          for (let i = 0; i < 2 && i < pool.length; i++) {
+          for (let i = 0; i < killCount && i < pool.length; i++) {
             pool[i].alive = false;
             if (pool[i].side === "good") state.ejectedGoodCount += 1;
             extraElims.push(`${pool[i].name} (${pool[i].role.name})`);
@@ -724,6 +862,14 @@
         }
         applyHullZeroPenalty();
         clampStats();
+
+        // Revisar secundaria por exceso al final de ronda
+        if (checkSecondaryCrisis()) {
+          state.phase = "crisis";
+          saveState();
+          render();
+          return;
+        }
 
         if (state.energy <= 0) {
           state.energyBlackoutNotice = "Energía en 0%: se bloquea el avance de ronda hacia la victoria por turnos de los buenos.";
@@ -763,23 +909,29 @@
       }
 
       function renderStats(o, e, h) {
-        const cls = (v) => (v <= 25 ? "crit" : v <= 50 ? "warn" : "");
+        const cls = (v) => {
+          if (v >= 131) return "over";
+          if (v <= 25) return "crit";
+          if (v <= 50) return "warn";
+          return "";
+        };
+        const display = (v) => Math.min(v, 100); // la barra se llena a 100, el número muestra el real
         return `
           <div class="stats">
             <div class="stat">
-              <div class="stat-label">Oxígeno</div>
+              <div class="stat-label">Oxígeno ${o > 100 ? "(EXCESO)" : ""}</div>
               <div class="stat-val">${o}%</div>
-              <div class="bar ${cls(o)}"><i style="width:${o}%"></i></div>
+              <div class="bar ${cls(o)}"><i style="width:${display(o)}%"></i></div>
             </div>
             <div class="stat">
-              <div class="stat-label">Energía</div>
+              <div class="stat-label">Energía ${e > 100 ? "(EXCESO)" : ""}</div>
               <div class="stat-val">${e}%</div>
-              <div class="bar ${cls(e)}"><i style="width:${e}%"></i></div>
+              <div class="bar ${cls(e)}"><i style="width:${display(e)}%"></i></div>
             </div>
             <div class="stat">
-              <div class="stat-label">Casco</div>
+              <div class="stat-label">Casco ${h > 100 ? "(EXCESO)" : ""}</div>
               <div class="stat-val">${h}%</div>
-              <div class="bar ${cls(h)}"><i style="width:${h}%"></i></div>
+              <div class="bar ${cls(h)}"><i style="width:${display(h)}%"></i></div>
             </div>
           </div>
         `;
@@ -794,30 +946,30 @@
       function renderTutorial() {
         const app = document.getElementById("app");
         app.innerHTML = `
-          <h2>Tutorial · Protocolo en la Cuarentena</h2>
+          <h2>Tutorial · Protocolo en la Cuarentena v6</h2>
           <p>Juego presencial de 4 a 10 jugadores pasando un solo celular.</p>
           <h3>1. Recursos y reglas críticas</h3>
           <ul class="rules">
             <li><b>Ocultos en ronda:</b> Oxígeno, Energía y Casco solo se revelan al cierre de cada ronda.</li>
             <li><b>Oxígeno = 0:</b> victoria inmediata de los malos (o del Carroñero si sobrevive).</li>
-            <li><b>Energía = 0:</b> no hay derrota instantánea, pero se <b>congela el progreso de rondas</b> para la victoria por turnos de los buenos.</li>
-            <li><b>Casco = 0:</b> al final de cada ronda se eliminan <b>2 jugadores al azar</b>.</li>
+            <li><b>Energía = 0:</b> se congela el progreso de rondas de los buenos.</li>
+            <li><b>Casco = 0:</b> se eliminan 2 jugadores al azar (o 3 si hay resonancia activa).</li>
+            <li><b>Excesos:</b> Oxígeno ≥131, Energía ≥141 o Casco ≥150 disparan una <b>crisis secundaria</b> automática.</li>
           </ul>
-          <h3>2. Sospecha e interrogatorio por canje</h3>
+          <h3>2. Sospecha e interrogatorio</h3>
           <ul class="rules">
-            <li>En el debate puedes canjear <b>2 puntos de sospecha</b> de un jugador activo (1 vez por ronda) para forzar un interrogatorio en voz alta.</li>
-            <li>El canje solo sirve para interrogar; no sustituye la expulsión por compuerta.</li>
+            <li>Canjea 2 puntos de sospecha (1 vez/ronda) para forzar un interrogatorio en voz alta.</li>
           </ul>
           <h3>3. Condiciones de victoria</h3>
           <ul class="rules">
-            <li><b>Buenos:</b> expulsar a todos los malos o sobrevivir <b>Buenos iniciales + 1</b> rondas.</li>
-            <li><b>Malos (general):</b> igualar o superar a los buenos en la partida.</li>
-            <li><b>Saboteador:</b> gana también si el Casco llega a 0 con él vivo.</li>
-            <li><b>Parásito:</b> gana si O₂ llega a 0 o si contamina ≥ 2 rondas y sigue vivo al final.</li>
-            <li><b>Espía:</b> gana si logran expulsar a 2 buenos o si cierra con sospecha &lt; 3.</li>
-            <li><b>Carroñero:</b> neutral; gana si sobrevive al colapso o queda entre los últimos 2 vivos.</li>
+            <li><b>Buenos:</b> expulsar a todos los malos o sobrevivir (Buenos iniciales + 1) rondas.</li>
+            <li><b>Malos:</b> igualar o superar a los buenos.</li>
+            <li><b>Saboteador:</b> casco a 0 con él vivo.</li>
+            <li><b>Parásito:</b> O₂ a 0 o contaminar ≥2 rondas y seguir vivo.</li>
+            <li><b>Espía:</b> expulsar 2 buenos o cerrar con sospecha &lt; 3.</li>
+            <li><b>Carroñero:</b> sobrevivir al colapso o quedar entre los últimos 2 vivos.</li>
           </ul>
-          <h3>4. Roles y especialidades</h3>
+          <h3>4. Roles</h3>
           <div class="summary-box">
             ${MAINS.map((m) => `<div><b>${escapeHtml(m.name)}</b> (${m.side === "bad" ? "Malo" : m.side === "neutral" ? "Neutral" : "Bueno"}): ${escapeHtml(m.winText)}</div>`).join("")}
           </div>
@@ -840,6 +992,7 @@
           if (state.phase === "setup") {
             app.innerHTML = `
               <p>Escribe 4 a 10 nombres separados por coma. Recursos ocultos durante la ronda; se revelan al final.</p>
+              <p class="small">v6: ahora los excesos (≥131 O₂, ≥141 E, ≥150 C) disparan crisis secundarias.</p>
               <input id="namesInput" value="${escapeHtml(state.namesInput)}" />
               <button id="btnDeal" type="button">Repartir roles y empezar</button>
               ${state.players.length ? `<button id="btnResume" class="secondary" type="button">Reanudar ronda actual</button>` : ""}
@@ -920,10 +1073,11 @@
 
           if (state.phase === "crisis") {
             const c = state.crisis || CRISES[0];
+            const isSec = state.isSecondaryCrisis || c.type === "secondary";
             app.innerHTML = `
               <p class="small">Ronda ${state.cycle} · Rondas válidas buenos: ${state.goodRoundsSurvived}/${state.targetGoodRounds}</p>
-              <div class="panel alert">
-                <strong>${escapeHtml(c.title)}</strong>
+              <div class="panel ${isSec ? "over" : "alert"}">
+                <strong>${isSec ? "⚠ CRISIS SECUNDARIA · " : ""}${escapeHtml(c.title)}</strong>
                 <p>${escapeHtml(c.desc)}</p>
               </div>
               <button id="btnCrisisA" type="button">${escapeHtml(c.aLabel)}</button>
@@ -1050,7 +1204,6 @@
 
           if (state.phase === "vote") {
             const canRedeem = state.interrogationUsedCycle !== state.cycle;
-            // Ordenar por sospecha descendente para que el más sucio brille
             const sortedPlayers = [...state.players].sort((a, b) => b.suspicion - a.suspicion);
 
             app.innerHTML = `
