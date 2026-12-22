@@ -94,7 +94,8 @@
       margin: 6px 6px 0 0;
       display: inline-block;
     }
-    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button:active:not(:disabled) { transform: scale(0.98); }
     .panel {
       background: #0b0f17;
       border: 1px solid #26344d;
@@ -158,6 +159,14 @@
   <script>
     (function () {
       const STORAGE_KEY = "protocolo_cuarentena_v4";
+
+      const INTERROGATION_PROMPTS = [
+        "¿Tu rol es de soporte, ataque o neutral? Responde en una frase.",
+        "¿En esta ronda ayudaste a sostener aire/casco o alteraste algún sistema?",
+        "¿A quién señalaste o vigilaste en silencio y por qué?",
+        "Si hoy abrieran la compuerta por error, ¿qué perdería la nave?",
+        "¿Qué recurso temes más que caiga a 0 en este momento?"
+      ];
 
       const MAINS = [
         {
@@ -358,6 +367,8 @@
           parasiteContamRounds: 0,
           parasiteContamThisRound: false,
           energyBlackoutNotice: "",
+          interrogationUsedCycle: 0,
+          activeInterrogation: null,
           winner: null
         };
       }
@@ -408,7 +419,6 @@
         const hostiles = alive.filter((p) => p.side === "bad");
         const goods = alive.filter((p) => p.side === "good");
 
-        // Oxígeno en 0 -> ganan los malos
         if (state.oxygen <= 0) {
           const parasiteAlive = hostiles.some((p) => p.role.name === "Parásito");
           state.phase = "gameover";
@@ -418,7 +428,6 @@
           return true;
         }
 
-        // Condiciones propias de cada malo
         const sabAlive = hostiles.find((p) => p.role.name === "Saboteador" && state.hull <= 0);
         if (sabAlive) {
           state.phase = "gameover";
@@ -433,21 +442,18 @@
           return true;
         }
 
-        // Malos superan o igualan a los buenos
         if (hostiles.length > 0 && hostiles.length >= goods.length) {
           state.phase = "gameover";
           state.winner = "¡Victoria de los malos! Superan o igualan a los buenos en la partida.";
           return true;
         }
 
-        // Buenos ganan expulsando a todos los malos
         if (hostiles.length === 0 && state.players.length > 0) {
           state.phase = "gameover";
           state.winner = "¡Victoria de los buenos! Todos los malos fueron expulsados.";
           return true;
         }
 
-        // Buenos ganan sobreviviendo rondas = buenos iniciales + 1
         if (state.goodRoundsSurvived >= state.targetGoodRounds) {
           const spyClean = hostiles.find((p) => p.role.name === "Espía" && p.suspicion < 3);
           const parasiteClean = hostiles.find((p) => p.role.name === "Parásito" && state.parasiteContamRounds >= 2);
@@ -513,6 +519,8 @@
         state.parasiteContamRounds = 0;
         state.parasiteContamThisRound = false;
         state.energyBlackoutNotice = "";
+        state.interrogationUsedCycle = 0;
+        state.activeInterrogation = null;
         state.winner = null;
         state.phase = "deal";
         saveState();
@@ -525,6 +533,7 @@
         state.privateNotice = "";
         state.parasiteContamThisRound = false;
         state.energyBlackoutNotice = "";
+        state.activeInterrogation = null;
         state.phase = "crisis";
         saveState();
         render();
@@ -650,6 +659,22 @@
         return notice;
       }
 
+      function redeemInterrogation(id) {
+        if (state.interrogationUsedCycle === state.cycle) return;
+        const p = state.players.find((x) => x.id === Number(id));
+        if (!p || !p.alive || p.suspicion < 2) return;
+        p.suspicion -= 2;
+        state.interrogationUsedCycle = state.cycle;
+        const prompt = INTERROGATION_PROMPTS[Math.floor(Math.random() * INTERROGATION_PROMPTS.length)];
+        state.activeInterrogation = {
+          playerName: p.name,
+          prompt
+        };
+        state.roundNotes.push(`Interrogatorio por canje aplicado a ${p.name} (-2 sospecha).`);
+        saveState();
+        render();
+      }
+
       function applyHullZeroPenalty() {
         const extraElims = [];
         if (state.hull <= 0) {
@@ -751,7 +776,12 @@
             <li><b>Energía = 0:</b> no hay derrota instantánea, pero se <b>congela el progreso de rondas</b> para la victoria por turnos de los buenos.</li>
             <li><b>Casco = 0:</b> al final de cada ronda se eliminan <b>2 jugadores al azar</b>.</li>
           </ul>
-          <h3>2. Condiciones de victoria</h3>
+          <h3>2. Sospecha e interrogatorio por canje</h3>
+          <ul class="rules">
+            <li>En el debate puedes canjear <b>2 puntos de sospecha</b> de un jugador activo (1 vez por ronda) para forzar un interrogatorio en voz alta.</li>
+            <li>El canje solo sirve para interrogar; no sustituye la expulsión por compuerta.</li>
+          </ul>
+          <h3>3. Condiciones de victoria</h3>
           <ul class="rules">
             <li><b>Buenos:</b> expulsar a todos los malos o sobrevivir <b>Buenos iniciales + 1</b> rondas.</li>
             <li><b>Malos (general):</b> igualar o superar a los buenos en la partida.</li>
@@ -760,7 +790,7 @@
             <li><b>Espía:</b> gana si logran expulsar a 2 buenos o si cierra con sospecha &lt; 3.</li>
             <li><b>Carroñero:</b> neutral; sobrevive al colapso o queda entre los últimos 2 vivos.</li>
           </ul>
-          <h3>3. Roles y especialidades</h3>
+          <h3>4. Roles y especialidades</h3>
           <div class="summary-box">
             ${MAINS.map((m) => `<div><b>${escapeHtml(m.name)}</b> (${m.side === "bad" ? "Malo" : m.side === "neutral" ? "Neutral" : "Bueno"}): ${escapeHtml(m.winText)}</div>`).join("")}
           </div>
@@ -987,20 +1017,38 @@
           }
 
           if (state.phase === "vote") {
+            const canRedeem = state.interrogationUsedCycle !== state.cycle;
             app.innerHTML = `
-              <p class="small">Ronda ${state.cycle} · Debate y compuerta</p>
+              <p class="small">Ronda ${state.cycle} · Debate, interrogatorio y compuerta</p>
+              ${
+                state.activeInterrogation
+                  ? `<div class="panel info">
+                       <strong>Interrogatorio en curso · ${escapeHtml(state.activeInterrogation.playerName)}</strong>
+                       <p>${escapeHtml(state.activeInterrogation.prompt)}</p>
+                     </div>`
+                  : ""
+              }
               <div class="panel">
                 <strong>Sospecha acumulada</strong>
                 ${state.players.map((pl) => `
                   <div style="margin-top:8px;">
                     <span class="${pl.alive ? "tag-alive" : "tag-dead"}">${pl.alive ? "ACTIVO" : "FUERA"}</span>
                     <b>${escapeHtml(pl.name)}</b> · Sospecha: ${pl.suspicion}
-                    ${pl.alive ? `<button type="button" class="danger small-btn" data-eject="${pl.id}">Expulsar</button>` : ""}
+                    ${
+                      pl.alive
+                        ? `<button type="button" class="secondary small-btn" data-interrogate="${pl.id}" ${!canRedeem || pl.suspicion < 2 ? "disabled" : ""}>Interrogar (-2)</button>
+                           <button type="button" class="danger small-btn" data-eject="${pl.id}">Expulsar</button>`
+                        : ""
+                    }
                   </div>
                 `).join("")}
+                <p class="small" style="margin-top:8px;">${canRedeem ? "Canje disponible en esta ronda (requiere 2 de sospecha)." : "Interrogatorio por canje ya usado en esta ronda."}</p>
               </div>
               <button id="btnSkipVote" class="secondary" type="button">No expulsar y cerrar ronda</button>
             `;
+            app.querySelectorAll("[data-interrogate]").forEach((b) => {
+              b.addEventListener("click", () => redeemInterrogation(b.dataset.interrogate));
+            });
             app.querySelectorAll("[data-eject]").forEach((b) => {
               b.addEventListener("click", () => ejectPlayer(b.dataset.eject));
             });
