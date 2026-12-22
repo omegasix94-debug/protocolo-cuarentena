@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Protocolo en la Cuarentena</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: #0b0f17; color: #e6edf3; margin: 0; padding: 16px; min-height: 100dvh; }
+    .card { max-width: 480px; margin: 0 auto; background: #131b29; border: 1px solid #26344d; border-radius: 16px; padding: 20px; }
+    h1 { margin: 0 0 8px; font-size: 1.35rem; }
+    p { color: #9fb0c7; line-height: 1.45; }
+    input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #26344d; background: #0b0f17; color: #fff; font-size: 1rem; margin-top: 8px; }
+    button { width: 100%; margin-top: 12px; padding: 14px 16px; border: 0; border-radius: 12px; background: #2f81f7; color: #fff; font-weight: 700; font-size: 1rem; }
+    button.secondary { background: #1f2b3d; border: 1px solid #334663; }
+    .box { background: #0b0f17; border-left: 4px solid #d29922; border-radius: 12px; padding: 16px; margin-top: 14px; }
+    .box.open { border-left-color: #3fb950; }
+    .pill { display: inline-block; margin: 8px 6px 0 0; padding: 8px 12px; border-radius: 999px; background: #131b29; border: 1px solid #26344d; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Protocolo en la Cuarentena</h1>
+    <div id="setup">
+      <p>Escribe 4 a 10 nombres separados por coma.</p>
+      <input id="names" value="Ana, Luis, Sofía, Mateo, Elena, Diego" />
+      <button id="btnDeal" type="button">Repartir doble rol</button>
+      <p id="msg"></p>
+    </div>
+    <div id="game"></div>
+  </div>
+  <script>
+    (function () {
+      const mains = ["Tripulación", "Médico", "Técnico", "Seguridad", "Ingeniero", "Piloto", "Saboteador", "Parásito", "Espía", "Carroñero"];
+      const specs = ["Escáner", "Sello", "Sobrecarga", "Sigilo", "Antídoto", "Señuelo", "Cortafuegos", "Carroña", "Rastreo", "Pulso"];
+      let players = [], idx = 0, hidden = true, done = false;
+
+      const shuffle = (a) => {
+        const c = a.slice();
+        for (let i = c.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [c[i], c[j]] = [c[j], c[i]];
+        }
+        return c;
+      };
+
+      function startGame() {
+        const input = document.getElementById("names");
+        const msg = document.getElementById("msg");
+        const list = [...new Set(input.value.split(",").map(s => s.trim()).filter(Boolean))];
+        if (list.length < 4 || list.length > 10) {
+          msg.textContent = "Necesitas entre 4 y 10 nombres sin repetir.";
+          return;
+        }
+        msg.textContent = "";
+        const mPool = shuffle(mains).slice(0, list.length);
+        const sPool = shuffle(specs).slice(0, list.length);
+        players = list.map((name, i) => ({ name, main: mPool[i], spec: sPool[i] }));
+        idx = 0; hidden = true; done = false;
+        document.getElementById("setup").classList.add("hidden");
+        render();
+      }
+
+      function render() {
+        const game = document.getElementById("game");
+        if (done) {
+          game.innerHTML =
+            '<div class="box open"><strong>Todos vieron su rol</strong><p>Toca un nombre para revisar solo ese turno.</p>' +
+            players.map((p, i) => `<button type="button" class="secondary" data-reopen="${i}">${p.name}</button>`).join("") +
+            '</div><button type="button" id="btnAgain">Volver a repartir</button>';
+          game.querySelectorAll("[data-reopen]").forEach(b => b.addEventListener("click", () => {
+            idx = Number(b.dataset.reopen); hidden = false; done = false; render();
+          }));
+          document.getElementById("btnAgain").addEventListener("click", () => {
+            document.getElementById("setup").classList.remove("hidden");
+            game.innerHTML = "";
+          });
+          return;
+        }
+        const p = players[idx];
+        game.innerHTML =
+          `<div class="box ${hidden ? "" : "open"}"><strong>Turno de ${p.name} (${idx + 1}/${players.length})</strong>` +
+          (hidden
+            ? "<p>Pantalla bloqueada. Pasa el celular y toca para ver.</p>"
+            : `<div><span class="pill">Rol: <b>${p.main}</b></span><span class="pill">Especialidad: <b>${p.spec}</b></span></div>`) +
+          `</div><button type="button" id="btnToggle">${hidden ? "Mostrar mi rol" : "Ocultar y siguiente"}</button>`;
+        document.getElementById("btnToggle").addEventListener("click", () => {
+          if (hidden) { hidden = false; }
+          else { hidden = true; if (idx + 1 >= players.length) done = true; else idx++; }
+          render();
+        });
+      }
+
+      document.getElementById("btnDeal").addEventListener("click", startGame);
+    })();
+  </script>
+</body>
+</html>
