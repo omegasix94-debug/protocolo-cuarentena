@@ -134,13 +134,6 @@
     .summary-box div:last-child { border-bottom: 0; }
     .tag-alive { color: #3fb950; font-weight: 700; }
     .tag-dead { color: #f85149; font-weight: 700; }
-    .action-card {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: #111827;
-      border: 1px solid #26344d;
-    }
     ul.rules { margin: 6px 0 10px 18px; padding: 0; color: #c7d5e8; font-size: 0.9rem; line-height: 1.45; }
   </style>
 </head>
@@ -158,7 +151,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = "protocolo_cuarentena_v4";
+      const STORAGE_KEY = "protocolo_cuarentena_v5";
 
       const INTERROGATION_PROMPTS = [
         "¿Tu rol es de soporte, ataque o neutral? Responde en una frase.",
@@ -418,16 +411,23 @@
         const alive = alivePlayers();
         const hostiles = alive.filter((p) => p.side === "bad");
         const goods = alive.filter((p) => p.side === "good");
+        const scavengers = alive.filter((p) => p.role.name === "Carroñero");
 
+        // 1. Oxígeno a 0
         if (state.oxygen <= 0) {
           const parasiteAlive = hostiles.some((p) => p.role.name === "Parásito");
           state.phase = "gameover";
-          state.winner = parasiteAlive
-            ? "¡Victoria de los malos (y del Parásito)! El oxígeno llegó a 0."
-            : "¡Victoria de los malos! El oxígeno llegó a 0.";
+          if (parasiteAlive) {
+            state.winner = "¡Victoria de los malos (y del Parásito)! El oxígeno llegó a 0.";
+          } else if (scavengers.length) {
+            state.winner = `¡Colapso total! El Carroñero (${scavengers.map(s => s.name).join(", ")}) sobrevive al fin del aire.`;
+          } else {
+            state.winner = "¡Victoria de los malos! El oxígeno llegó a 0.";
+          }
           return true;
         }
 
+        // 2. Saboteador + casco a 0
         const sabAlive = hostiles.find((p) => p.role.name === "Saboteador" && state.hull <= 0);
         if (sabAlive) {
           state.phase = "gameover";
@@ -435,6 +435,7 @@
           return true;
         }
 
+        // 3. Espía logró expulsar 2 buenos
         const spyWin = hostiles.find((p) => p.role.name === "Espía" && state.ejectedGoodCount >= 2);
         if (spyWin) {
           state.phase = "gameover";
@@ -442,18 +443,21 @@
           return true;
         }
 
+        // 4. Hostiles igualan o superan a los buenos
         if (hostiles.length > 0 && hostiles.length >= goods.length) {
           state.phase = "gameover";
           state.winner = "¡Victoria de los malos! Superan o igualan a los buenos en la partida.";
           return true;
         }
 
+        // 5. Todos los hostiles expulsados
         if (hostiles.length === 0 && state.players.length > 0) {
           state.phase = "gameover";
           state.winner = "¡Victoria de los buenos! Todos los malos fueron expulsados.";
           return true;
         }
 
+        // 6. Victoria por rondas de los buenos (con secretos)
         if (state.goodRoundsSurvived >= state.targetGoodRounds) {
           const spyClean = hostiles.find((p) => p.role.name === "Espía" && p.suspicion < 3);
           const parasiteClean = hostiles.find((p) => p.role.name === "Parásito" && state.parasiteContamRounds >= 2);
@@ -468,6 +472,13 @@
           return true;
         }
 
+        // 7. Carroñero: últimos 2 vivos o menos
+        if (scavengers.length > 0 && alive.length <= 2) {
+          state.phase = "gameover";
+          state.winner = `¡Victoria del Carroñero (${scavengers.map(s => s.name).join(", ")})! Quedó entre los últimos vivos.`;
+          return true;
+        }
+
         return false;
       }
 
@@ -479,16 +490,21 @@
           return;
         }
 
-        let pool = shuffle(MAINS).slice(0, list.length);
+        // Distribución limpia y predecible
         const hostileCount = list.length >= 7 ? 2 : 1;
-        if (pool.filter((r) => r.side === "bad").length < hostileCount) {
-          const hostiles = shuffle(MAINS.filter((r) => r.side === "bad"));
-          const idx = pool.findIndex((r) => r.side !== "bad");
-          if (idx !== -1) pool[idx] = hostiles[0];
-        }
-        pool = shuffle(pool);
-        const specPool = shuffle(SPECS).slice(0, list.length);
+        const neutralCount = list.length >= 6 ? 1 : 0;
 
+        const goodsPool    = shuffle(MAINS.filter(r => r.side === "good"));
+        const badsPool     = shuffle(MAINS.filter(r => r.side === "bad"));
+        const neutralsPool = shuffle(MAINS.filter(r => r.side === "neutral"));
+
+        let pool = [];
+        pool.push(...badsPool.slice(0, hostileCount));
+        if (neutralCount > 0) pool.push(...neutralsPool.slice(0, neutralCount));
+        pool.push(...goodsPool.slice(0, list.length - pool.length));
+        pool = shuffle(pool);
+
+        const specPool = shuffle(SPECS).slice(0, list.length);
         const initialGoods = pool.filter((r) => r.side === "good").length;
 
         state.players = list.map((name, i) => ({
@@ -515,6 +531,7 @@
         state.roundNotes = [];
         state.lastRoundSummary = null;
         state.privateNotice = "";
+        state.pendingNextIdx = -1;
         state.ejectedGoodCount = 0;
         state.parasiteContamRounds = 0;
         state.parasiteContamThisRound = false;
@@ -531,6 +548,7 @@
         state.crisis = CRISES[Math.floor(Math.random() * CRISES.length)];
         state.roundNotes = [];
         state.privateNotice = "";
+        state.pendingNextIdx = -1;
         state.parasiteContamThisRound = false;
         state.energyBlackoutNotice = "";
         state.activeInterrogation = null;
@@ -553,6 +571,7 @@
         state.actionIdx = firstAlive === -1 ? 0 : firstAlive;
         state.actionHidden = true;
         state.privateNotice = "";
+        state.pendingNextIdx = -1;
         state.phase = "action";
         saveState();
         render();
@@ -568,28 +587,36 @@
       function applyRoleAction(actor, actionId, targetId, useSpecScan) {
         const targets = alivePlayers().filter((x) => x.id !== actor.id);
         const target = targets.find((p) => p.id === Number(targetId)) || targets[0] || null;
-        const specName = actor.spec.name;
+        const specName = actor.spec && actor.spec.name;
         const stealth = specName === "Sigilo" ? 1 : 0;
         const bonus = specName === "Sobrecarga" ? 6 : 0;
         const sealBonus = specName === "Sello" ? 6 : 0;
-        const antiO2 = specName === "Antídoto" ? 6 : 0;
-        const antiE = specName === "Cortafuegos" ? 6 : 0;
+        const hasAntidote = specName === "Antídoto";
+        const hasFirewall = specName === "Cortafuegos";
         let notice = "";
 
-        if (useSpecScan && target && !actor.usedSpecScan) {
+        // Mitigación real: solo reduce pérdidas, no regala recursos
+        const mitigateO2 = (loss) => hasAntidote ? Math.max(0, loss - 6) : loss;
+        const mitigateE  = (loss) => hasFirewall  ? Math.max(0, loss - 6) : loss;
+
+        if (useSpecScan && !actor.usedSpecScan) {
           actor.usedSpecScan = true;
-          const bando = target.side === "bad" ? "HOSTIL" : target.side === "neutral" ? "NEUTRAL" : "LEAL";
-          notice = `Escáner: ${target.name} es ${bando}.`;
+          if (target) {
+            const bando = target.side === "bad" ? "HOSTIL" : target.side === "neutral" ? "NEUTRAL" : "LEAL";
+            notice = `Escáner: ${target.name} es ${bando}.`;
+          } else {
+            notice = "Escáner activado, pero no había objetivos activos para escanear.";
+          }
           state.roundNotes.push("Se activó un escaneo de especialidad.");
         }
 
         if (actionId === "stabilize") {
-          state.oxygen += 12 + bonus + antiO2;
-          state.energy -= Math.max(0, 6 - antiE);
+          state.oxygen += 12 + bonus;
+          state.energy -= mitigateE(6);
           state.roundNotes.push("Soporte vital ajustado.");
         } else if (actionId === "med_purge") {
-          state.oxygen += 14 + bonus + antiO2;
-          state.energy -= Math.max(0, 5 - antiE);
+          state.oxygen += 14 + bonus;
+          state.energy -= mitigateE(5);
           state.roundNotes.push("Protocolo médico aplicado.");
         } else if (actionId === "med_clear") {
           actor.usedOnce = true;
@@ -598,23 +625,23 @@
           state.roundNotes.push("Se realizó una limpieza de expediente.");
         } else if (actionId === "tech_repair") {
           state.hull += 16 + bonus + sealBonus;
-          state.energy -= Math.max(0, 8 - antiE);
+          state.energy -= mitigateE(8);
           state.roundNotes.push("Reparación estructural en el casco.");
         } else if (actionId === "sec_lock") {
           state.hull += 8 + sealBonus;
-          state.energy -= Math.max(0, 6 - antiE);
+          state.energy -= mitigateE(6);
           state.roundNotes.push("Accesos bloqueados por seguridad.");
         } else if (actionId === "sec_mark" && target) {
           target.suspicion += 2;
           state.roundNotes.push("Interrogatorio registrado en un sector.");
         } else if (actionId === "eng_power") {
           state.energy += 14 + bonus;
-          state.hull -= Math.max(0, 5 - antiO2);
+          state.hull -= mitigateO2(5);
           state.roundNotes.push("Reactor rebalanceado.");
         } else if (actionId === "pilot_course") {
-          state.oxygen += 10 + antiO2;
+          state.oxygen += 10;
           state.hull += 6 + bonus;
-          state.energy -= Math.max(0, 9 - antiE);
+          state.energy -= mitigateE(9);
           state.roundNotes.push("Corrección de rumbo completada.");
         } else if (actionId === "sab_reactor") {
           state.energy -= 14 + bonus;
@@ -639,11 +666,11 @@
           state.roundNotes.push("Hubo manipulación de sospechas.");
         } else if (actionId === "fake_aid") {
           state.oxygen += 4;
-          state.energy -= 6;
+          state.energy -= mitigateE(6);
           state.roundNotes.push("Mantenimiento reportado en bitácora.");
         } else if (actionId === "scav_loot" && target) {
-          state.oxygen -= 10;
-          state.energy -= 8;
+          state.oxygen -= mitigateO2(10);
+          state.energy -= mitigateE(8);
           target.suspicion += 1;
           state.roundNotes.push("Faltante detectado en el pañol.");
         } else if (actionId === "accuse" && target) {
@@ -772,7 +799,7 @@
           <h3>1. Recursos y reglas críticas</h3>
           <ul class="rules">
             <li><b>Ocultos en ronda:</b> Oxígeno, Energía y Casco solo se revelan al cierre de cada ronda.</li>
-            <li><b>Oxígeno = 0:</b> victoria inmediata de los malos.</li>
+            <li><b>Oxígeno = 0:</b> victoria inmediata de los malos (o del Carroñero si sobrevive).</li>
             <li><b>Energía = 0:</b> no hay derrota instantánea, pero se <b>congela el progreso de rondas</b> para la victoria por turnos de los buenos.</li>
             <li><b>Casco = 0:</b> al final de cada ronda se eliminan <b>2 jugadores al azar</b>.</li>
           </ul>
@@ -788,7 +815,7 @@
             <li><b>Saboteador:</b> gana también si el Casco llega a 0 con él vivo.</li>
             <li><b>Parásito:</b> gana si O₂ llega a 0 o si contamina ≥ 2 rondas y sigue vivo al final.</li>
             <li><b>Espía:</b> gana si logran expulsar a 2 buenos o si cierra con sospecha &lt; 3.</li>
-            <li><b>Carroñero:</b> neutral; sobrevive al colapso o queda entre los últimos 2 vivos.</li>
+            <li><b>Carroñero:</b> neutral; gana si sobrevive al colapso o queda entre los últimos 2 vivos.</li>
           </ul>
           <h3>4. Roles y especialidades</h3>
           <div class="summary-box">
@@ -934,10 +961,11 @@
                        </select>
                        ${
                          targets.length
-                           ? `<label class="small">Objetivo</label>
+                           ? `<label class="small">Objetivo (si la acción lo requiere)</label>
                               <select id="actTarget">
                                 ${targets.map((t) => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join("")}
-                              </select>`
+                              </select>
+                              <p class="small" style="margin-top:4px;opacity:0.7;">Si tu acción no necesita objetivo, ignora este campo.</p>`
                            : ""
                        }
                        ${
@@ -994,21 +1022,25 @@
           }
 
           if (state.phase === "notice") {
+            const safeNotice = state.privateNotice || "Escaneo completado sin detalles adicionales.";
             app.innerHTML = `
               <p class="small">Información privada</p>
               <div class="panel info">
                 <strong>Resultado secreto</strong>
-                <p>${escapeHtml(state.privateNotice)}</p>
+                <p>${escapeHtml(safeNotice)}</p>
               </div>
               <button id="btnContinueNotice" type="button">Ocultar y pasar el celular</button>
             `;
             document.getElementById("btnContinueNotice").addEventListener("click", () => {
+              const nextIdx = typeof state.pendingNextIdx === "number" ? state.pendingNextIdx : -1;
               state.privateNotice = "";
-              if (state.pendingNextIdx === -1) {
+              state.pendingNextIdx = -1;
+              if (nextIdx === -1) {
                 state.phase = "vote";
               } else {
-                state.actionIdx = state.pendingNextIdx;
+                state.actionIdx = nextIdx;
                 state.actionHidden = true;
+                state.phase = "action";
               }
               saveState();
               render();
@@ -1018,6 +1050,9 @@
 
           if (state.phase === "vote") {
             const canRedeem = state.interrogationUsedCycle !== state.cycle;
+            // Ordenar por sospecha descendente para que el más sucio brille
+            const sortedPlayers = [...state.players].sort((a, b) => b.suspicion - a.suspicion);
+
             app.innerHTML = `
               <p class="small">Ronda ${state.cycle} · Debate, interrogatorio y compuerta</p>
               ${
@@ -1030,7 +1065,7 @@
               }
               <div class="panel">
                 <strong>Sospecha acumulada</strong>
-                ${state.players.map((pl) => `
+                ${sortedPlayers.map((pl) => `
                   <div style="margin-top:8px;">
                     <span class="${pl.alive ? "tag-alive" : "tag-dead"}">${pl.alive ? "ACTIVO" : "FUERA"}</span>
                     <b>${escapeHtml(pl.name)}</b> · Sospecha: ${pl.suspicion}
